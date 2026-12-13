@@ -31,6 +31,7 @@ import {
   BrickchatFeedback,
   BrickchatFeedbackRootCause,
 } from "../../types/brickchat-feedback";
+import { JudgeExceptionSection } from "./judge-exception-section";
 import { markdownBox, markdownComponents, messageBox } from "./prompt-text-styles";
 
 type AssessmentFormValues = {
@@ -323,10 +324,13 @@ export function FeedbackAssessmentDrawer({
                 <Select
                   mode="multiple"
                   showSearch
-                  options={(prompts ?? []).map((p) => ({
-                    value: p.key,
-                    label: `${p.key} (${p.group})`,
-                  }))}
+                  // judge blocks don't shape chat answers
+                  options={(prompts ?? [])
+                    .filter((p) => p.group !== "judge")
+                    .map((p) => ({
+                      value: p.key,
+                      label: `${p.key} (${p.group})`,
+                    }))}
                 />
               </Form.Item>
             ) : null}
@@ -388,6 +392,10 @@ export function FeedbackAssessmentDrawer({
           </Flex>
         </>
       )}
+
+      {feedback.source === "llm-judge" ? (
+        <JudgeExceptionSection feedback={feedback} reviewer={reviewer} />
+      ) : null}
     </Drawer>
   );
 }

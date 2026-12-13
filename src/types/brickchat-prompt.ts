@@ -1,4 +1,8 @@
-export type BrickchatPromptGroup = "planner" | "discovery" | "synthesize";
+export type BrickchatPromptGroup =
+  | "planner"
+  | "discovery"
+  | "synthesize"
+  | "judge";
 
 export type BrickchatPromptKind = "text" | "template" | "data";
 

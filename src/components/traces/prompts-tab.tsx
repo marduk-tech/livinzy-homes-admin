@@ -33,6 +33,7 @@ const GROUP_COLORS: Record<BrickchatPromptGroup, string> = {
   planner: "blue",
   discovery: "cyan",
   synthesize: "purple",
+  judge: "magenta",
 };
 
 const STATUS_COLORS: Record<BrickchatPromptStatus, string> = {
@@ -42,7 +43,12 @@ const STATUS_COLORS: Record<BrickchatPromptStatus, string> = {
   default: "default",
 };
 
-const GROUPS: BrickchatPromptGroup[] = ["planner", "discovery", "synthesize"];
+const GROUPS: BrickchatPromptGroup[] = [
+  "planner",
+  "discovery",
+  "synthesize",
+  "judge",
+];
 
 // BRICK_GUIDE_INTENT_DEFINITION -> "Brick Guide Intent Definition"
 const formatKey = (key: string) =>

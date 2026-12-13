@@ -215,12 +215,14 @@ export const getBrickchatPrompts = async (): Promise<BrickchatPrompt[]> => {
 };
 
 // A hand edit of one prompt block, saved as a draft manual revision - it
-// still has to be activated from the revision before it's served
+// still has to be activated from the revision before it's served.
+// feedbackIds: feedback it addresses, which then follows the revision's status
 export const createPromptDraft = async (draft: {
   key: string;
   body: unknown;
   rationale?: string;
   createdBy?: string;
+  feedbackIds?: string[];
 }): Promise<BrickchatRevision> => {
   const { data } = await axiosApiInstance.post<BrickchatRevision>(
     `/brickchat-prompts/revisions`,
