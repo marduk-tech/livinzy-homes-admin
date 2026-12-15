@@ -21,15 +21,19 @@ import {
   useAddProxies,
   useBulkProxyAction,
   useDeleteProxies,
+  useGatewayStatus,
   usePortalProxies,
   usePortalIds,
   useProxyAction,
   useProxyProfiles,
+  useReplaceProxy,
   useSetProxyPortals,
+  useWebshareStatus,
 } from "../../hooks/portal-gateway-hooks";
 import type { AddProxiesResult, HealthStatus, PortalProxy, ProxyHealth } from "../../libs/api/portal-gateway";
 import { errorMessage } from "../../libs/api-error";
 import { ms } from "./format";
+import { WebsharePanel } from "./webshare-panel";
 
 const STATUS_COLOR: Record<HealthStatus, string> = {
   fresh: "blue",
@@ -215,7 +219,21 @@ export function ProxiesTab() {
   const setPortals = useSetProxyPortals();
   const remove = useDeleteProxies();
   const bulk = useBulkProxyAction();
+  const replace = useReplaceProxy();
   const portalIds = usePortalIds();
+  const { data: status } = useGatewayStatus();
+  const { data: webshare } = useWebshareStatus();
+  const replacementsLeft = webshare?.configured ? webshare.plan?.replacementsAvailable : undefined;
+
+  const warmOn = useMemo(() => {
+    const out = new Map<string, string[]>();
+    for (const portal of status?.portals ?? []) {
+      for (const i of portal.pool?.identities ?? []) {
+        if (i.warm) out.set(i.proxyId, [...(out.get(i.proxyId) ?? []), portal.id]);
+      }
+    }
+    return out;
+  }, [status]);
 
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -266,8 +284,10 @@ export function ProxiesTab() {
         <Flex vertical>
           <Typography.Text style={{ fontFamily: "monospace", fontSize: 12 }}>{p}</Typography.Text>
           <Flex gap={4}>
-            {r.tag && <Tag>{r.tag}</Tag>}
+            {r.tag && r.tag !== "webshare" && <Tag>{r.tag}</Tag>}
             {r.source === "config" && <Tag color="purple">config</Tag>}
+            {r.source === "webshare" && <Tag color="cyan">webshare</Tag>}
+            {r.replacing && <Tag color="processing">replacing…</Tag>}
           </Flex>
         </Flex>
       ),
@@ -362,15 +382,40 @@ export function ProxiesTab() {
           <Button size="small" onClick={() => action.mutate({ id: r.id, action: r.disabled ? "enable" : "disable" })}>
             {r.disabled ? "Enable" : "Disable"}
           </Button>
-          <Popconfirm
-            title="Delete this proxy?"
-            description="Its Camoufox profiles are deleted from the browser manager too."
-            onConfirm={() => remove.mutate([r.id])}
-          >
-            <Button size="small" danger>
-              Delete
-            </Button>
-          </Popconfirm>
+          {r.source === "webshare" ? (
+            <Popconfirm
+              title="Replace this proxy on Webshare?"
+              description={
+                <Flex vertical style={{ maxWidth: 320 }}>
+                  <span>
+                    Webshare swaps it for a new IP in {r.exitCountry ?? "the same country"}; the new one keeps these
+                    portals. Uses one replacement{replacementsLeft !== undefined ? ` (${replacementsLeft} left)` : ""}.
+                  </span>
+                  {warmOn.get(r.id)?.length ? (
+                    <Typography.Text type="warning">
+                      Holds a warm {warmOn.get(r.id)!.join(", ")} session; the warmer mints a new one on another proxy.
+                    </Typography.Text>
+                  ) : null}
+                </Flex>
+              }
+              onConfirm={() => replace.mutate(r.id)}
+              disabled={r.replacing}
+            >
+              <Button size="small" danger disabled={r.replacing} loading={replace.isPending && replace.variables === r.id}>
+                Replace
+              </Button>
+            </Popconfirm>
+          ) : (
+            <Popconfirm
+              title="Delete this proxy?"
+              description="Its Camoufox profiles are deleted from the browser manager too."
+              onConfirm={() => remove.mutate([r.id])}
+            >
+              <Button size="small" danger>
+                Delete
+              </Button>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },
@@ -378,8 +423,11 @@ export function ProxiesTab() {
 
   if (error) return <Alert type="error" showIcon message={errorMessage(error, "Could not load proxies")} />;
 
+  const managedSelected = (data?.proxies ?? []).filter((p) => selected.includes(p.id) && p.source === "webshare").length;
+
   return (
     <Flex vertical gap={12}>
+      <WebsharePanel />
       <Flex justify="space-between" wrap gap={8}>
         <Space wrap>
           <Button type="primary" onClick={() => setAdding(true)}>
@@ -404,6 +452,11 @@ export function ProxiesTab() {
             <Button onClick={() => bulk.mutate({ ids: selected, action: "disable" })}>Disable</Button>
             <Popconfirm
               title={`Delete ${selected.length} proxies?`}
+              description={
+                managedSelected
+                  ? `${managedSelected} Webshare ${managedSelected === 1 ? "proxy is" : "proxies are"} skipped; disable or replace those instead.`
+                  : undefined
+              }
               onConfirm={() => remove.mutate(selected, { onSuccess: () => setSelected([]) })}
             >
               <Button danger>Delete</Button>

@@ -28,7 +28,9 @@ export type PortalProxy = {
   exitIp: string | null;
   exitCountry?: string | null;
   portals: string[];
-  source: "config" | "ui";
+  source: "config" | "ui" | "webshare";
+  providerId?: string | null;
+  replacing?: boolean;
   disabled: boolean;
   // proxy-level only, e.g. a failed manager test
   lastError: string | null;
@@ -170,6 +172,65 @@ export type GatewayConfig = {
   fields?: Record<string, FieldHint>;
 };
 
+export type ProxyReplacement = {
+  id: number;
+  proxyId: string;
+  oldEndpoint: string;
+  country: string | null;
+  portals: string[];
+  label: string | null;
+  wasDisabled: boolean;
+  reason: "manual" | "auto";
+  trigger: string | null;
+  state: "queued" | "submitted" | "completed" | "failed";
+  providerReplacementId: string | null;
+  newEndpoint: string | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type WebshareSyncDiff = {
+  dryRun: boolean;
+  listed: number;
+  adopted: string[];
+  added: string[];
+  removed: string[];
+  credentialsChanged: string[];
+  waiting: string[];
+  skipped: { endpoint: string; reason: string }[];
+  unchanged: number;
+};
+
+export type WebshareStatus =
+  | { configured: false }
+  | {
+      configured: true;
+      enabled: boolean;
+      running: boolean;
+      syncIntervalMs: number;
+      lastSyncAt: string | null;
+      lastError: string | null;
+      lastDiff: WebshareSyncDiff | null;
+      plan: {
+        id: number;
+        proxyCount: number;
+        refreshEverySeconds: number;
+        nextRefreshAt: string | null;
+        replacementsAvailable: number;
+        replacementsTotal: number;
+      } | null;
+      planError: string | null;
+      autoReplace: {
+        enabled: boolean;
+        keepIfOtherGoodFetchesAbove: number;
+        maxPerDay: number;
+        reserve: number;
+        pausedReason: string | null;
+      };
+      replacements: ProxyReplacement[];
+    };
+
 export type AddProxiesResult = {
   added: number;
   duplicates: { url: string; reason: string }[];
@@ -242,7 +303,7 @@ export async function setProxyPortals({
 
 export async function deleteProxies(
   ids: string[],
-): Promise<{ deleted: number }> {
+): Promise<{ deleted: number; skipped?: number }> {
   const { data } = await api.post("/portal/proxies/delete", { ids });
   return data;
 }
@@ -360,5 +421,21 @@ export async function deleteManagerProfiles(
   ids: string[],
 ): Promise<{ deleted: number; skipped: number; failed: { id: string; error: string }[] }> {
   const { data } = await api.post("/portal/profiles/delete", { ids }, { timeout: 300_000 });
+  return data;
+}
+
+export async function getWebshareStatus(): Promise<WebshareStatus> {
+  const { data } = await api.get<WebshareStatus>("/portal/webshare", { timeout: 60_000 });
+  return data;
+}
+
+export async function syncWebshare({ dryRun }: { dryRun: boolean }): Promise<WebshareSyncDiff> {
+  const { data } = await api.post<WebshareSyncDiff>("/portal/webshare/sync", { dryRun }, { timeout: 120_000 });
+  return data;
+}
+
+// uses one of the plan's monthly replacements
+export async function replaceProxy(id: string): Promise<{ replacement: ProxyReplacement }> {
+  const { data } = await api.post(`/portal/proxies/${id}/replace`, undefined, { timeout: 60_000 });
   return data;
 }

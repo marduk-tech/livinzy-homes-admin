@@ -19,8 +19,11 @@ import {
   retireIdentity,
   runHealthCheck,
   proxyAction,
+  replaceProxy,
   scrapeUrl,
   setProxyPortals,
+  getWebshareStatus,
+  syncWebshare,
 } from "../libs/api/portal-gateway";
 import { queryKeys } from "../libs/constants";
 
@@ -68,6 +71,15 @@ export function usePortalScrapes(filters: { limit?: number; portal?: string; sta
   });
 }
 
+export function useWebshareStatus() {
+  return useQuery({
+    queryKey: [queryKeys.portalWebshare],
+    queryFn: getWebshareStatus,
+    refetchInterval: 10000,
+    retry: false,
+  });
+}
+
 export function useGatewayConfig() {
   return useQuery({ queryKey: [queryKeys.portalConfig], queryFn: getGatewayConfig });
 }
@@ -87,7 +99,7 @@ function useGatewayMutation<TArgs, TResult>(
       notification.error({ message: messages.error, description: errorMessage(error, messages.error) });
     },
     onSettled: () => {
-      for (const key of [queryKeys.portalProxies, queryKeys.portalStatus, queryKeys.portalConfig, queryKeys.portalScrapes, queryKeys.portalAbandonedProfiles]) {
+      for (const key of [queryKeys.portalProxies, queryKeys.portalStatus, queryKeys.portalConfig, queryKeys.portalScrapes, queryKeys.portalAbandonedProfiles, queryKeys.portalWebshare]) {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
     },
@@ -126,3 +138,8 @@ export const useHealthCheck = () => useGatewayMutation(runHealthCheck, { error: 
 
 export const useDeleteManagerProfiles = () =>
   useGatewayMutation(deleteManagerProfiles, { error: "Could not delete profiles" });
+
+export const useSyncWebshare = () => useGatewayMutation(syncWebshare, { error: "Webshare sync failed" });
+
+export const useReplaceProxy = () =>
+  useGatewayMutation(replaceProxy, { success: "Replacement queued", error: "Could not replace proxy" });

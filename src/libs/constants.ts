@@ -76,6 +76,7 @@ export const queryKeys = {
   portalAbandonedProfiles: "portalAbandonedProfiles",
   portalScrapes: "portalScrapes",
   portalConfig: "portalConfig",
+  portalWebshare: "portalWebshare",
 
   ivyListings: "ivyListings",
   ivyMappings: "ivyMappings",
