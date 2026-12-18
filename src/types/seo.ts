@@ -35,6 +35,11 @@ export interface SeoTitleOption {
 
 export interface SeoLinkOption {
   sourceUrl: string;
+  // category 1 meta fixes on Ghost-served pages
+  ghostField?: "meta_description" | "meta_title";
+  ghostType?: string;
+  current?: string;
+  value?: string;
   sentence: string;
   anchorText: string;
   reason?: string;

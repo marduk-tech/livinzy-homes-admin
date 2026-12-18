@@ -17,6 +17,7 @@ import {
   UpdateUserPayload,
   User,
 } from "../../types/user";
+import { MarkdownTextArea } from "./markdown-textarea";
 
 interface UserFormProps {
   data?: User;
@@ -70,6 +71,7 @@ export function UserForm({ data, users, onClose }: UserFormProps) {
         },
         collections: data.savedLvnzyProjects?.map((collection) => ({
           name: collection.collectionName,
+          description: collection.collectionDescription || "",
           projects: collection.projects,
         })),
       });
@@ -83,6 +85,8 @@ export function UserForm({ data, users, onClose }: UserFormProps) {
       const collections = (values.collections || []).filter(Boolean);
       const savedLvnzyProjects = collections.map((collection: any) => ({
         collectionName: collection.name,
+        // empty string clears it (brickfi-app treats "" as no description)
+        collectionDescription: collection.description?.trim() || "",
         projects: collection.projects,
       }));
 
@@ -182,6 +186,7 @@ export function UserForm({ data, users, onClose }: UserFormProps) {
       <Modal
         title={data ? "Edit User" : "Create New User"}
         open={data ? true : isModalOpen}
+        width={720}
         onOk={handleOk}
         onCancel={handleCancel}
         okText={data ? "Update" : "Create"}
@@ -313,6 +318,19 @@ export function UserForm({ data, users, onClose }: UserFormProps) {
                       ]}
                     >
                       <Input placeholder="Enter collection name" />
+                    </Form.Item>
+
+                    <Form.Item
+                      {...field}
+                      name={[field.name, "description"]}
+                      label="Collection Description (markdown)"
+                      extra={
+                        index === 0
+                          ? "Shown to the user on brickchat in place of the welcome message"
+                          : undefined
+                      }
+                    >
+                      <MarkdownTextArea placeholder="e.g. comparison of the shortlisted projects against the user's requirement" />
                     </Form.Item>
 
                     <Form.Item

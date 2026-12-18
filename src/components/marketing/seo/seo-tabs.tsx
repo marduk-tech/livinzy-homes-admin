@@ -542,6 +542,8 @@ const SETTING_HELP: Record<string, string> = {
   crawlConcurrency: "Crawler: parallel requests",
   conversionEvents: "PostHog events counted as organic conversions",
   maxQaRounds: "QA rounds before a draft goes back to the Inbox",
+  ignoredQuestions:
+    "Questions left out of the Questions tab and topic tasks - e.g. brickchat's one-click sample prompts (exact text, any case)",
 };
 
 export function SeoSettingsTab() {

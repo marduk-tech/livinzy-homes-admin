@@ -20,11 +20,13 @@ export interface ChatSession {
 export interface SavedLvnzyProject {
   _id: string;
   collectionName: string;
+  collectionDescription?: string;
   projects: string[];
 }
 
 export interface CreateSavedLvnzyProject {
   collectionName: string;
+  collectionDescription?: string;
   projects: string[];
 }
 

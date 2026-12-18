@@ -43,6 +43,7 @@ export type SeoTaskUpdate = {
   edits?: Partial<Pick<SeoTask, "title" | "proposal" | "successMetric" | "priority" | "targetUrl">>;
   selectedOption?: number;
   selectedLinks?: number[];
+  optionValues?: Record<number, string>;
   draftAfter?: Record<string, any>;
 };
 

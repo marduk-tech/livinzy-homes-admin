@@ -100,6 +100,7 @@ export function SeoTaskCard({ task, group }: { task: SeoTask; group: SeoTaskGrou
   const [selectedLinks, setSelectedLinks] = useState<number[]>(
     (task.draft?.options || []).map((o, i) => (o.selected ? i : -1)).filter((i) => i >= 0)
   );
+  const [optionValues, setOptionValues] = useState<Record<number, string>>({});
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [toPlaybook, setToPlaybook] = useState(false);
@@ -111,6 +112,9 @@ export function SeoTaskCard({ task, group }: { task: SeoTask; group: SeoTaskGrou
   const busy = update.isPending || publish.isPending || rollback.isPending;
   const options = task.draft?.options || [];
   const inInbox = group === "inbox";
+  // category 1: missing meta written for Ghost pages, applied on approval
+  const metaFixes = task.category === 1 && options.some((o) => o.ghostField);
+  const manualFixes: { url: string; reason: string }[] = task.draft?.brief?.manual || [];
 
   const approve = () =>
     update.mutate({
@@ -118,7 +122,8 @@ export function SeoTaskCard({ task, group }: { task: SeoTask; group: SeoTaskGrou
       action: "approve",
       ...(editing ? { edits: { proposal, priority } } : {}),
       ...(task.category === 4 ? { selectedOption } : {}),
-      ...(task.category === 5 ? { selectedLinks } : {}),
+      ...(task.category === 5 || metaFixes ? { selectedLinks } : {}),
+      ...(metaFixes && Object.keys(optionValues).length ? { optionValues } : {}),
     });
 
   const header = (
@@ -265,6 +270,69 @@ export function SeoTaskCard({ task, group }: { task: SeoTask; group: SeoTaskGrou
                     </Typography.Text>
                   )}
                 </Card>
+              )}
+
+              {metaFixes && (
+                <Card
+                  size="small"
+                  title={`${options[0].ghostField === "meta_title" ? "Meta titles" : "Meta descriptions"} to add in Ghost (edit or untick any - approving applies them)`}
+                >
+                  <Checkbox.Group
+                    value={selectedLinks}
+                    onChange={(v) => setSelectedLinks(v as number[])}
+                    disabled={!inInbox}
+                    style={{ width: "100%" }}
+                  >
+                    <Flex vertical gap={12} style={{ width: "100%" }}>
+                      {options.map((o, i) => {
+                        const value = optionValues[i] ?? o.value ?? "";
+                        const [min, max] = o.ghostField === "meta_title" ? [30, 65] : [70, 170];
+                        return (
+                          <Flex key={i} gap={8} align="flex-start" style={{ width: "100%" }}>
+                            <Checkbox value={i} style={{ marginTop: 4 }} />
+                            <Flex vertical gap={4} style={{ flex: 1 }}>
+                              <a href={o.sourceUrl} target="_blank" rel="noreferrer" style={{ fontSize: 13 }}>
+                                {o.sourceUrl}
+                              </a>
+                              <Input.TextArea
+                                autoSize={{ minRows: 1, maxRows: 4 }}
+                                value={value}
+                                disabled={!inInbox}
+                                onChange={(e) => setOptionValues((v) => ({ ...v, [i]: e.target.value }))}
+                              />
+                              <Typography.Text
+                                type={value.length < min || value.length > max ? "warning" : "secondary"}
+                                style={{ fontSize: 12 }}
+                              >
+                                {value.length} chars{o.current ? ` · now: ${o.current}` : ""}
+                              </Typography.Text>
+                            </Flex>
+                          </Flex>
+                        );
+                      })}
+                    </Flex>
+                  </Checkbox.Group>
+                </Card>
+              )}
+
+              {manualFixes.length > 0 && (
+                <Alert
+                  type="info"
+                  showIcon
+                  message="Fix these by hand in Ghost"
+                  description={
+                    <ul style={{ margin: 0, paddingLeft: 18 }}>
+                      {manualFixes.map((m) => (
+                        <li key={m.url}>
+                          <a href={m.url} target="_blank" rel="noreferrer">
+                            {m.url}
+                          </a>{" "}
+                          - {m.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  }
+                />
               )}
 
               {task.qa?.notes && task.qa.notes.length > 0 && (

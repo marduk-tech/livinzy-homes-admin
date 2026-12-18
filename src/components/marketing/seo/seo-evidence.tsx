@@ -113,15 +113,26 @@ export function SeoEvidence({ evidence }: { evidence: any }) {
           {evidence.gate.existingPage && (
             <Descriptions.Item label="Existing page">{evidence.gate.existingPage}</Descriptions.Item>
           )}
+          {evidence.gate.existingPage && (
+            <Descriptions.Item label="Result">
+              An existing page already targets this topic, so the new-page idea became a Refresh of that page
+              (the commercial and Brickfi-data checks only apply to new pages)
+            </Descriptions.Item>
+          )}
           {evidence.gate.format && <Descriptions.Item label="Format">{evidence.gate.format}</Descriptions.Item>}
-          <Descriptions.Item label="Commercial next step">
-            {evidence.gate.commercialTarget || <Typography.Text type="warning">none - priority lowered</Typography.Text>}
-          </Descriptions.Item>
-          <Descriptions.Item label="Brickfi data to use">
-            {evidence.gate.brickfiData?.length
-              ? evidence.gate.brickfiData.map((m: any) => `${m.name} (${m.path})`).join(", ")
-              : <Typography.Text type="warning">none found - priority lowered</Typography.Text>}
-          </Descriptions.Item>
+          {/* only for new pages - a candidate turned into a Refresh never ran these */}
+          {!evidence.gate.existingPage && (
+            <>
+              <Descriptions.Item label="Commercial next step">
+                {evidence.gate.commercialTarget || <Typography.Text type="warning">none - priority lowered</Typography.Text>}
+              </Descriptions.Item>
+              <Descriptions.Item label="Brickfi data to use">
+                {evidence.gate.brickfiData?.length
+                  ? evidence.gate.brickfiData.map((m: any) => `${m.name} (${m.path})`).join(", ")
+                  : <Typography.Text type="warning">none found - priority lowered</Typography.Text>}
+              </Descriptions.Item>
+            </>
+          )}
         </Descriptions>
       )}
       {evidence.checks && (

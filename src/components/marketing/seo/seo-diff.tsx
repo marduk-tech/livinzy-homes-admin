@@ -76,6 +76,19 @@ function Side({ value, title }: { value: any; title: string }) {
             ))}
           </div>
         )}
+        {/* category 1 meta fixes on Ghost pages */}
+        {Array.isArray(value.fields) &&
+          value.fields.map((f: any, i: number) => (
+            <div key={i} style={{ fontSize: 13 }}>
+              <a href={f.url} target="_blank" rel="noreferrer">
+                {f.url}
+              </a>
+              <div>
+                {f.value ?? f.meta_description ?? f.meta_title ?? <Typography.Text type="secondary">(none)</Typography.Text>}
+                {f.applied === false && <Typography.Text type="danger"> (not applied: {f.reason})</Typography.Text>}
+              </div>
+            </div>
+          ))}
         {Array.isArray(value.redirects) && value.redirects.length > 0 && (
           <div>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
