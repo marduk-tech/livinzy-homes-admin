@@ -35,8 +35,10 @@ export function UserForm({ data, users, onClose }: UserFormProps) {
   const sendReportEmailMutation = useSendReportEmailMutation();
   const addLeadTrailCommentMutation = useAddLeadTrailCommentMutation();
   const [sendEmailForNewProjects, setSendEmailForNewProjects] = useState(true);
+  // projects whose report is ready or verified - the ones that can be
+  // shared with a user
   const { data: projects, isLoading: projectsLoading } =
-    useGetAllLvnzyProjects(true);
+    useGetAllLvnzyProjects(false, false, true);
 
   const logSharedProjectsTrail = (userId: string, projectIds: string[]) => {
     if (projectIds.length === 0) return;

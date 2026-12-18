@@ -4,16 +4,26 @@ import { axiosApiInstance } from "../axios-api-Instance";
 // includeProjectsWithoutLvnzy also returns report-ready projects with no
 // LvnzyProject yet - their _id is the Project's, see LvnzyProject's
 // lvnzyProjectMissing
+// onlyIndexableReports keeps projects whose report is ready or verified
+// (onlyVerifiedReports: verified only) - either one returns the basic list
 export const getAllLvnzyProjects = async (
   onlyVerifiedReports?: boolean,
   includeProjectsWithoutLvnzy?: boolean,
+  onlyIndexableReports?: boolean,
 ) => {
   const endpoint = `/lvnzy-projects`;
   return axiosApiInstance
     .get(endpoint, {
-      params: onlyVerifiedReports
-        ? { onlyVerifiedReports: "true", basic: "true" }
-        : {
+      params:
+        onlyVerifiedReports || onlyIndexableReports
+          ? {
+              ...(onlyVerifiedReports ? { onlyVerifiedReports: "true" } : {}),
+              ...(onlyIndexableReports
+                ? { onlyIndexableReports: "true" }
+                : {}),
+              basic: "true",
+            }
+          : {
             includeReportIssues: "true",
             ...(includeProjectsWithoutLvnzy
               ? { includeProjectsWithoutLvnzy: "true" }

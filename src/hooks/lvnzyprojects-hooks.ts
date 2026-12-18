@@ -14,15 +14,21 @@ import { LvnzyProject, NewScoreComment } from "../types/lvnzy-project";
 export function useGetAllLvnzyProjects(
   onlyVerifiedReports?: boolean,
   includeProjectsWithoutLvnzy?: boolean,
+  onlyIndexableReports?: boolean,
 ) {
   return useQuery({
     queryKey: [
       queryKeys.lvnzyProjects,
       onlyVerifiedReports,
       includeProjectsWithoutLvnzy,
+      onlyIndexableReports,
     ],
     queryFn: () =>
-      getAllLvnzyProjects(onlyVerifiedReports, includeProjectsWithoutLvnzy),
+      getAllLvnzyProjects(
+        onlyVerifiedReports,
+        includeProjectsWithoutLvnzy,
+        onlyIndexableReports,
+      ),
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     gcTime: 15 * 60 * 1000,
