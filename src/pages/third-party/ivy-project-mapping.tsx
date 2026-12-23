@@ -33,6 +33,19 @@ import type {
 import { getAllProjects } from "../../libs/api/projects";
 import { queryKeys } from "../../libs/constants";
 
+const NO_PROJECT_STATUS = "__none__";
+
+// the row's mapped Brickfi project(s), else its suggestion
+const rowProjects = (row: IvyMappingRow): IvyProjectMatch[] =>
+  row.mappings.length ? row.mappings : row.suggestion ? [row.suggestion] : [];
+
+// info.status of rowProjects - NO_PROJECT_STATUS with no project or status
+const rowProjectStatuses = (row: IvyMappingRow): string[] => {
+  const projects = rowProjects(row);
+  if (!projects.length) return [NO_PROJECT_STATUS];
+  return [...new Set(projects.map((p) => p.status || NO_PROJECT_STATUS))];
+};
+
 const OUTCOMES: Record<IvyMappingOutcome, { label: string; color: string }> = {
   mapped: { label: "Mapped", color: "green" },
   matched: { label: "Matched now", color: "blue" },
@@ -379,6 +392,14 @@ export function IvyProjectMapping() {
       onError: (err) => message.error(errorMessage(err, "Matching failed")),
     });
 
+  // filter options for the project status column - the statuses present
+  const projectStatusFilters = useMemo(() => {
+    const statuses = new Set(rows.flatMap(rowProjectStatuses));
+    return [...statuses]
+      .sort((a, b) => (a === NO_PROJECT_STATUS ? 1 : b === NO_PROJECT_STATUS ? -1 : a.localeCompare(b)))
+      .map((value) => ({ text: value === NO_PROJECT_STATUS ? "No status / no project" : value, value }));
+  }, [rows]);
+
   const columns: ColumnsType<IvyMappingRow> = [
     {
       title: "Ivy project",
@@ -425,6 +446,36 @@ export function IvyProjectMapping() {
             </Space>
           );
         return <Typography.Text type="secondary">-</Typography.Text>;
+      },
+    },
+    {
+      // info.status of the mapped project(s) - or of the suggestion, greyed
+      title: "Project status",
+      key: "projectStatus",
+      width: 150,
+      filters: projectStatusFilters,
+      onFilter: (value, row) => rowProjectStatuses(row).includes(String(value)),
+      render: (_, row) => {
+        const projects = rowProjects(row);
+        if (!projects.length) return <Typography.Text type="secondary">-</Typography.Text>;
+        return (
+          <Space direction="vertical" size={2}>
+            {projects.map((p) =>
+              p.status ? (
+                <Tag
+                  key={p._id}
+                  color={!row.mappings.length ? undefined : p.status === "disabled" ? "red" : "geekblue"}
+                >
+                  {p.status}
+                </Tag>
+              ) : (
+                <Typography.Text key={p._id} type="secondary">
+                  -
+                </Typography.Text>
+              ),
+            )}
+          </Space>
+        );
       },
     },
     {

@@ -109,6 +109,7 @@ export interface IvyProjectSummary {
 export interface IvyProjectMatch {
   _id: string;
   name: string;
+  status?: string | null; // the Brickfi project's info.status
   score: number | null;
   distanceKm: number | null;
   confident?: boolean; // would be auto-mapped by "Run matching"
