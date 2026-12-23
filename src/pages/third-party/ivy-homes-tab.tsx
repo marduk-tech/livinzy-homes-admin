@@ -5,6 +5,7 @@ import {
   Card,
   Col,
   Descriptions,
+  Divider,
   Empty,
   Flex,
   Image,
@@ -226,6 +227,19 @@ function IvyListingsView() {
   }, [listings, projectId, configs, priceBuckets, minArea, localities]);
   const selected = listings.find((l) => l.id === selectedId);
 
+  // counts by property_status and engagement_model, over the filtered listings
+  const stats = useMemo(() => {
+    const tally = (key: "property_status" | "engagement_model") => {
+      const counts = new Map<string, number>();
+      for (const l of filtered) {
+        const value = l[key] || "Unknown";
+        counts.set(value, (counts.get(value) ?? 0) + 1);
+      }
+      return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    };
+    return { statuses: tally("property_status"), models: tally("engagement_model") };
+  }, [filtered]);
+
   if (error)
     return (
       <Alert
@@ -239,20 +253,33 @@ function IvyListingsView() {
   return (
     <Row gutter={[16, 16]}>
       <Col span={24}>
-        <Select
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          loading={isLoading}
-          placeholder={`All projects (${projectOptions.length} unique)`}
-          options={projectOptions}
-          value={projectId}
-          onChange={setProjectId}
-          style={{ width: 360 }}
-        />
+        <Flex gap={8} wrap="wrap" align="center">
+          {stats.statuses.map(([status, count]) => (
+            <Tag key={status} color={status === "For Sale" ? "green" : "orange"} style={{ marginInlineEnd: 0 }}>
+              {status}: {count}
+            </Tag>
+          ))}
+          <Divider type="vertical" />
+          {stats.models.map(([model, count]) => (
+            <Tag key={model} color="blue" style={{ marginInlineEnd: 0 }}>
+              {model}: {count}
+            </Tag>
+          ))}
+        </Flex>
       </Col>
       <Col span={24}>
         <Flex gap={8} wrap="wrap">
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            loading={isLoading}
+            placeholder={`All projects (${projectOptions.length} unique)`}
+            options={projectOptions}
+            value={projectId}
+            onChange={setProjectId}
+            style={{ width: 320 }}
+          />
           <Select
             mode="multiple"
             allowClear
