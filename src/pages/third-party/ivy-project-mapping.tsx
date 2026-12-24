@@ -355,6 +355,10 @@ export function IvyProjectMapping() {
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<{ row: IvyMappingRow; listingIds?: number[] } | null>(null);
+  // Ivy project ids picked for bulk unmapping (only on the "Not on Ivy" filter)
+  const [staleSelected, setStaleSelected] = useState<number[]>([]);
+  const [bulkRemoving, setBulkRemoving] = useState(false);
+  const updateMapping = useUpdateIvyMapping();
 
   const rows = useMemo(() => data?.rows ?? [], [data]);
   const counts = useMemo(() => {
@@ -386,6 +390,27 @@ export function IvyProjectMapping() {
           row.suggestion?.name.toLowerCase().includes(q)),
     );
   }, [rows, filter, search]);
+
+  // one request per Ivy project, in sequence; each success drops its row from the table
+  const removeStaleMappings = async () => {
+    setBulkRemoving(true);
+    let removed = 0;
+    const failed: number[] = [];
+    for (const ivyProjectId of staleSelected) {
+      try {
+        await updateMapping.mutateAsync({ ivyProjectId, projectId: null });
+        removed++;
+      } catch {
+        failed.push(ivyProjectId);
+      }
+    }
+    setBulkRemoving(false);
+    setStaleSelected(failed);
+    // the "Not on Ivy" option disappears once there are none left
+    if (removed === counts.stale) setFilter("all");
+    if (removed) message.success(`Removed ${removed} mapping(s)`);
+    if (failed.length) message.error(`Failed to remove ${failed.length} mapping(s), they're still selected`);
+  };
 
   const run = () =>
     runMatching.mutate(undefined, {
@@ -528,7 +553,10 @@ export function IvyProjectMapping() {
         <Space wrap>
           <Segmented<Filter>
             value={filter}
-            onChange={setFilter}
+            onChange={(next) => {
+              setFilter(next);
+              setStaleSelected([]);
+            }}
             options={[
               { value: "all", label: `All (${counts.all})` },
               { value: "mapped", label: `Mapped (${counts.mapped})` },
@@ -570,10 +598,36 @@ export function IvyProjectMapping() {
         />
       )}
 
+      {filter === "stale" && (
+        <Space>
+          <Popconfirm
+            title={`Remove ${staleSelected.length} mapping(s)?`}
+            description="The Ivy inventory status is removed from every Brickfi project these Ivy projects are mapped to."
+            disabled={!staleSelected.length}
+            onConfirm={removeStaleMappings}
+          >
+            <Button danger disabled={!staleSelected.length} loading={bulkRemoving}>
+              Remove mapping{staleSelected.length ? ` (${staleSelected.length})` : ""}
+            </Button>
+          </Popconfirm>
+          <Typography.Text type="secondary">Select the projects to unmap, or use the header checkbox for all.</Typography.Text>
+        </Space>
+      )}
+
       <Table
         rowKey={(row) => `${row.outcome === "stale" ? "stale" : "ivy"}-${row.ivyProject.id}`}
         size="small"
-        loading={isLoading || isFetching || runMatching.isPending}
+        loading={isLoading || isFetching || runMatching.isPending || bulkRemoving}
+        rowSelection={
+          filter === "stale"
+            ? {
+                selectedRowKeys: staleSelected.map((id) => `stale-${id}`),
+                // the header checkbox only covers the current page; this covers every page
+                selections: [Table.SELECTION_ALL, Table.SELECTION_NONE],
+                onChange: (_, selectedRows) => setStaleSelected(selectedRows.map((r) => r.ivyProject.id)),
+              }
+            : undefined
+        }
         columns={columns}
         dataSource={visible}
         pagination={{ defaultPageSize: 50, showSizeChanger: true }}
