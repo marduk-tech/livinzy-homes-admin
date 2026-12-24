@@ -235,12 +235,25 @@ export function ChangesetDetailPage() {
             { title: "Change", render: (_, r) => <ValueChange row={r} /> },
             {
               title: "Why",
-              width: 280,
+              width: 420,
               render: (_, r) => (
-                <>
-                  <div>{r.reason}</div>
-                  {r.evidence && <Typography.Text type="secondary">{r.evidence}</Typography.Text>}
-                </>
+                <div style={{ wordBreak: "break-word" }}>
+                  <Typography.Paragraph
+                    style={{ marginBottom: 4 }}
+                    ellipsis={{ rows: 3, expandable: true, symbol: "more" }}
+                  >
+                    {r.reason}
+                  </Typography.Paragraph>
+                  {r.evidence && (
+                    <Typography.Paragraph
+                      type="secondary"
+                      style={{ marginBottom: 0, fontSize: 12 }}
+                      ellipsis={{ rows: 2, expandable: true, symbol: "show evidence" }}
+                    >
+                      {r.evidence}
+                    </Typography.Paragraph>
+                  )}
+                </div>
               ),
             },
             ...(open
