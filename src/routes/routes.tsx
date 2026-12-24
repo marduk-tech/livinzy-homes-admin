@@ -24,6 +24,8 @@ import { CreateProjectPage } from "../pages/projects/create-project-page";
 import { EditProjectPage } from "../pages/projects/edit-project-page";
 import { ProjectsListPage } from "../pages/projects/projects-list";
 import { ThirdPartyPage } from "../pages/third-party/third-party-page";
+import { ChangesetDetailPage } from "../pages/data-agent/changeset-detail";
+import { ChangesetsListPage } from "../pages/data-agent/changesets-list";
 import { UsersPage } from "../pages/users-page";
 
 export const Router = () => {
@@ -100,6 +102,8 @@ export const Router = () => {
         <Route path="/manage-scripts" element={<ManageScriptsPage />} />
         <Route path="/portal-gateway" element={<PortalGatewayPage />} />
         <Route path="/third-party" element={<ThirdPartyPage />} />
+        <Route path="/data-agent" element={<ChangesetsListPage />} />
+        <Route path="/data-agent/:changesetId" element={<ChangesetDetailPage />} />
       </Route>
 
       <Route path="/*" element={<div>404</div>} />

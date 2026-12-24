@@ -48,6 +48,7 @@ export function UserDropDown() {
     { to: "/manage-scripts", label: "Manage Scripts", icon: undefined },
     { to: "/portal-gateway", label: "Portal Gateway", icon: undefined },
     { to: "/third-party", label: "3rd Party", icon: undefined },
+    { to: "/data-agent", label: "Data Agent", icon: undefined },
   ];
 
   return (
