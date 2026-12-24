@@ -1,53 +1,132 @@
-import { Segmented, Table, Tag, Typography } from "antd";
+import { Badge, Space, Table, Tabs, Tag, Tooltip, Typography } from "antd";
 import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useChangesets } from "../../hooks/data-agent-hooks";
-import { ChangesetStatus, ChangesetSummary } from "../../types/data-agent";
-import { STATUS_COLOR } from "./status-colors";
+import { ChangesetSummary } from "../../types/data-agent";
+import { changesetLabel } from "./labels";
 
-const FILTERS = ["proposed", "applied", "partially-applied", "rejected", "all"];
+dayjs.extend(relativeTime);
 
-// Admin > Data agent: changesets the data agent proposed, newest first
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 export function ChangesetsListPage() {
-  const [filter, setFilter] = useState("proposed");
-  const { data, isLoading } = useChangesets(filter === "all" ? undefined : filter);
+  const [tab, setTab] = useState<"proposed" | "history">("proposed");
+  const navigate = useNavigate();
+  const { data, isLoading } = useChangesets(tab);
+  const { data: waiting } = useChangesets("proposed");
+
+  const table = (
+    <Table<ChangesetSummary>
+      rowKey="_id"
+      loading={isLoading}
+      dataSource={data?.items || []}
+      pagination={{ pageSize: 50, hideOnSinglePage: true }}
+      onRow={(c) => ({
+        onClick: () => navigate(`/data-agent/${c._id}`),
+        style: { cursor: "pointer" },
+      })}
+      locale={{
+        emptyText:
+          tab === "proposed"
+            ? "Nothing to review. Suggestions from the data agent show up here."
+            : "Nothing reviewed yet.",
+      }}
+      columns={[
+        {
+          title: "Suggested change",
+          dataIndex: "title",
+          render: (title, c) => (
+            <Space direction="vertical" size={0}>
+              <Typography.Text strong>{title}</Typography.Text>
+              {c.undoOf && (
+                <Typography.Text type="secondary">
+                  Puts back the old values of “{c.undoOfTitle || "an earlier change"}”
+                </Typography.Text>
+              )}
+            </Space>
+          ),
+        },
+        {
+          title: "Size",
+          width: 190,
+          render: (_, c) =>
+            `${plural(c.rowCount, "change")} · ${plural(c.projectCount, "project")}`,
+        },
+        {
+          title: "Status",
+          width: 150,
+          render: (_, c) => {
+            const s = changesetLabel(c);
+            return (
+              <Tooltip title={s.help}>
+                <Tag color={s.color}>{s.label}</Tag>
+              </Tooltip>
+            );
+          },
+        },
+        {
+          title: "Suggested",
+          dataIndex: "createdAt",
+          width: 160,
+          render: (d, c) => (
+            <Tooltip title={dayjs(d).format("DD MMM YYYY, HH:mm")}>
+              <span>{dayjs(d).fromNow()}</span>
+              <div>
+                <Typography.Text type="secondary">
+                  by {c.proposedBy === "data-agent" ? "data agent" : c.proposedBy}
+                </Typography.Text>
+              </div>
+            </Tooltip>
+          ),
+        },
+        ...(tab === "history"
+          ? [
+              {
+                title: "Reviewed by",
+                dataIndex: "reviewedBy",
+                width: 220,
+                render: (who: string, c: ChangesetSummary) =>
+                  who ? (
+                    <>
+                      <div>{who}</div>
+                      <Typography.Text type="secondary">
+                        {dayjs(c.reviewedAt).fromNow()}
+                      </Typography.Text>
+                    </>
+                  ) : null,
+              },
+            ]
+          : []),
+      ]}
+    />
+  );
 
   return (
     <>
-      <Typography.Title level={4}>Data agent changesets</Typography.Title>
-      <Segmented
-        options={FILTERS}
-        value={filter}
-        onChange={(v) => setFilter(String(v))}
-        style={{ marginBottom: 16 }}
-      />
-      <Table<ChangesetSummary>
-        rowKey="_id"
-        loading={isLoading}
-        dataSource={data?.items || []}
-        pagination={{ pageSize: 50 }}
-        columns={[
+      <Typography.Title level={4} style={{ marginBottom: 4 }}>
+        Data agent changes
+      </Typography.Title>
+      <Typography.Paragraph type="secondary">
+        The data agent never edits projects itself. It suggests changes here, and
+        nothing is saved until someone applies them.
+      </Typography.Paragraph>
+      <Tabs
+        activeKey={tab}
+        onChange={(k) => setTab(k as "proposed" | "history")}
+        items={[
           {
-            title: "Title",
-            dataIndex: "title",
-            render: (title, c) => <Link to={`/data-agent/${c._id}`}>{title}</Link>,
+            key: "proposed",
+            label: (
+              <Space size={6}>
+                Needs review
+                <Badge count={waiting?.total || 0} showZero={false} />
+              </Space>
+            ),
+            children: table,
           },
-          { title: "Projects", dataIndex: "projectCount", width: 100 },
-          { title: "Edits", dataIndex: "rowCount", width: 90 },
-          {
-            title: "Status",
-            dataIndex: "status",
-            width: 150,
-            render: (s: ChangesetStatus) => <Tag color={STATUS_COLOR[s]}>{s}</Tag>,
-          },
-          {
-            title: "Proposed",
-            dataIndex: "createdAt",
-            width: 170,
-            render: (d) => dayjs(d).format("DD MMM YYYY, HH:mm"),
-          },
-          { title: "Reviewed by", dataIndex: "reviewedBy", width: 200 },
+          { key: "history", label: "History", children: table },
         ]}
       />
     </>

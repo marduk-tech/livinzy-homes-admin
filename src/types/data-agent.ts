@@ -1,4 +1,3 @@
-// Data agent changesets - see /data-agent in livinzy-homes-services
 export type ChangesetStatus =
   | "proposed"
   | "applying"
@@ -28,6 +27,14 @@ export interface ChangesetRow {
   resultNote?: string;
 }
 
+export interface ChangesetRevert {
+  _id: string;
+  status: ChangesetStatus;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  createdAt: string;
+}
+
 export interface Changeset {
   _id: string;
   title: string;
@@ -39,6 +46,8 @@ export interface Changeset {
   reviewedAt?: string;
   rejectReason?: string;
   undoOf?: string;
+  undoOfTitle?: string | null;
+  revert?: ChangesetRevert | null;
   createdAt: string;
 }
 
