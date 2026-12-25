@@ -37,7 +37,6 @@ export function UserDropDown() {
     // { to: "/chroma-docs", label: "Chroma Docs" },
     { to: "/encyclopedia", label: "Encyclopedia" },
     { to: "/config", label: "Config" },
-    { to: "/brick360", label: "Brick360s" },
     { to: "/marketing", label: "Marketing" },
 
     // { to: "/livindex-scores", label: "Livindex Scores" },

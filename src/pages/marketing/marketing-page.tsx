@@ -1,4 +1,5 @@
 import { Tabs } from "antd";
+import { EmailMetricsPage } from "./email-metrics-page";
 import { EmailReachoutPage } from "./email-reachout-page";
 import { EmailTemplatesPage } from "./email-templates-page";
 import { GlossaryPage } from "./glossary-page";
@@ -21,6 +22,11 @@ export function MarketingPage() {
       key: "emailTemplates",
       label: "Email Templates",
       children: <EmailTemplatesPage />,
+    },
+    {
+      key: "emailMetrics",
+      label: "Email Metrics",
+      children: <EmailMetricsPage />,
     },
     {
       key: "userFeedback",

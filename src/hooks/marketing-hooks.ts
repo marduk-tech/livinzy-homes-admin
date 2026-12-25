@@ -9,6 +9,9 @@ import {
   createEmailTemplate,
   getAllEmailTemplates,
   getAllGlossary,
+  getEmailMetrics,
+  getEmailMetricsMessages,
+  type EmailMetricsFilter,
   sendTestEmailTemplate,
   updateEmailTemplate,
   updateGlossary,
@@ -28,6 +31,21 @@ export function useFetchEmailReachouts() {
   return useQuery({
     queryKey: [queryKeys.getAllEmailReachouts],
     queryFn: () => getAllEmailReachouts(),
+  });
+}
+
+export function useEmailMetrics(filter: EmailMetricsFilter) {
+  return useQuery({
+    queryKey: [queryKeys.getEmailMetrics, filter],
+    queryFn: () => getEmailMetrics(filter),
+  });
+}
+
+// template null: untagged emails (sent before tracking)
+export function useEmailMetricsMessages(template: string | null, filter: EmailMetricsFilter) {
+  return useQuery({
+    queryKey: [queryKeys.getEmailMetricsMessages, template, filter],
+    queryFn: () => getEmailMetricsMessages(template, filter),
   });
 }
 

@@ -4,6 +4,7 @@ import { FormInstance, notification } from "antd";
 import { AxiosError } from "axios";
 import { useMemo } from "react";
 import { api } from "../libs/api";
+import { AdminProjectListParams } from "../libs/api/projects";
 import {
   CommunicationPreference,
   LocationFilters,
@@ -14,21 +15,10 @@ import { queryClient } from "../libs/query-client";
 import { Project, ProjectStructure } from "../types/Project";
 import { useFetchDevelopers } from "./real-estate-developer-hooks";
 
-export function useGetAllProjects(params: {
-  searchKeyword: string;
-  issueSeverity: string;
-  statusFilter: string;
-  issueType: string;
-  limit?: number;
-  sortBy?: string;
-  hasStatusComments?: boolean;
-  developerPartner?: boolean;
-}) {
+export function useGetAdminProjectList(params: AdminProjectListParams) {
   return useQuery({
-    queryKey: [queryKeys.projects, params],
-    // the projects table's slim response - only the fields it shows
-    queryFn: () =>
-      api.getAllProjects({ source: "admin", view: "list", ...params }),
+    queryKey: [queryKeys.projects, "admin-list", params],
+    queryFn: () => api.getAdminProjectList(params),
     refetchOnWindowFocus: false,
     // coming back to the page within a minute shows the cached list without
     // refetching
@@ -36,16 +26,11 @@ export function useGetAllProjects(params: {
     // changing a filter keeps the current rows on screen until the new ones
     // arrive, instead of emptying the table
     placeholderData: keepPreviousData,
-  });
-}
-
-export function useGetProjectStatusCounts() {
-  return useQuery({
-    queryKey: [queryKeys.projectStatusCounts],
-    queryFn: () => api.getProjectStatusCounts(),
-    refetchOnWindowFocus: false,
-    staleTime: 30000,
-    retry: 1,
+    // follows the pipeline runs shown in the table
+    refetchInterval: ({ state }) =>
+      state.data?.projects.some((p) => p.pipeline?.status === "running")
+        ? 60 * 1000
+        : false,
   });
 }
 
@@ -72,9 +57,6 @@ export function useDeleteProjectMutation() {
     onSettled: () => {
       queryClient.invalidateQueries({
         queryKey: [queryKeys.projects],
-      });
-      queryClient.invalidateQueries({
-        queryKey: [queryKeys.projectStatusCounts],
       });
     },
   });
@@ -114,9 +96,6 @@ export function useCreateProjectMutation() {
     onSettled: () => {
       queryClient.invalidateQueries({
         queryKey: [queryKeys.projects],
-      });
-      queryClient.invalidateQueries({
-        queryKey: [queryKeys.projectStatusCounts],
       });
     },
   });
@@ -203,9 +182,6 @@ export function useUpdateProjectMutation({
         queryKey: [queryKeys.getAllCorridors],
       });
 
-      queryClient.invalidateQueries({
-        queryKey: [queryKeys.projectStatusCounts],
-      });
     },
   });
 }
@@ -402,31 +378,6 @@ export function useDeleteStatusCommentMutation({
   });
 }
 
-// Runs data pre-processing on its own - now a separate icon button/action
-// from score generation below, so this no longer chains into generateScore.
-export function useProcessProjectDataMutation({
-  enableToasts = true,
-}: {
-  enableToasts?: boolean;
-}) {
-  return useMutation({
-    mutationFn: ({ projectId }: { projectId: string }) => {
-      return api.processProjectData(projectId);
-    },
-    onSuccess: () => {
-      if (enableToasts) {
-        notification.success({ message: `Data processing initiated!` });
-      }
-    },
-    onError: (error: AxiosError<any>) => {
-      notification.error({ message: error.response?.data?.message || `Failed to process project data.` });
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: [queryKeys.projects] });
-    },
-  });
-}
-
 export function useGenerateScoreCardMutation({
   enableToasts = true,
 }: {
@@ -459,32 +410,6 @@ export function useGenerateScoreCardMutation({
   });
 }
 
-export function useRunProjectChecksMutation({
-  enableToasts = true,
-}: {
-  enableToasts?: boolean;
-}) {
-  return useMutation({
-    mutationFn: ({ projectId }: { projectId: string }) => {
-      return api.runProjectChecksForProject(projectId);
-    },
-    onSuccess: () => {
-      if (enableToasts) {
-        notification.success({ message: `Project checks completed!` });
-      }
-    },
-    onError: (error: AxiosError<any>) => {
-      notification.error({
-        message:
-          error.response?.data?.message || `Failed to run project checks.`,
-      });
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: [queryKeys.projects] });
-    },
-  });
-}
-
 // price checks written by script-server pricing runs (Manage Scripts >
 // Pricing Updates)
 export function useGetPriceCheckRuns() {
@@ -492,37 +417,6 @@ export function useGetPriceCheckRuns() {
     queryKey: [queryKeys.getPriceCheckRuns],
     queryFn: () => api.getPriceCheckRuns(),
     refetchOnWindowFocus: false,
-  });
-}
-
-export function useBulkUpdateProjectStatusMutation() {
-  return useMutation({
-    mutationFn: ({
-      projectIds,
-      status,
-    }: {
-      projectIds: string[];
-      status: string;
-    }) => {
-      return api.bulkUpdateProjectStatus(projectIds, status);
-    },
-    onSuccess: (data) => {
-      notification.success({
-        message: `Status updated for ${data.updatedCount} project(s)`,
-      });
-    },
-    onError: (error: AxiosError<any>) => {
-      notification.error({
-        message:
-          error.response?.data?.message || `Failed to update project status.`,
-      });
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: [queryKeys.projects] });
-      queryClient.invalidateQueries({
-        queryKey: [queryKeys.projectStatusCounts],
-      });
-    },
   });
 }
 

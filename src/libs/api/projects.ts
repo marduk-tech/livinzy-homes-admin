@@ -1,4 +1,4 @@
-import { Project } from "../../types/Project";
+import { AdminListProject, Project } from "../../types/Project";
 import { axiosApiInstance } from "../axios-api-Instance";
 import { apiKey, baseApiUrl } from "../constants";
 
@@ -22,11 +22,8 @@ export const getAllProjects = async ({
   hasStatusComments,
   developerPartner,
   projectIds,
-  view,
 }: {
   source?: string;
-  // "list": only the fields the projects table shows (admin source only)
-  view?: "list";
   searchKeyword?: string;
   issueSeverity?: string;
   statusFilter?: string;
@@ -51,14 +48,41 @@ export const getAllProjects = async ({
     endpoint += `&projectIds=${projectIds.join(",")}`;
   }
 
-  if (view) {
-    endpoint += `&view=${view}`;
-  }
-
   return axiosApiInstance.get(endpoint).then((response) => {
     return response.data as Project[];
   });
 };
+
+export interface AdminProjectListParams {
+  tab?: string;
+  keyword?: string;
+  // the column searches and filters, several values comma separated
+  name?: string;
+  developer?: string;
+  homeTypes?: string;
+  issues?: string;
+}
+
+export interface AdminProjectList {
+  // the most urgent of the `total` matching ones, in that order
+  projects: AdminListProject[];
+  total: number;
+  tabCounts: Record<string, number>;
+}
+
+export const getAdminProjectList = async (
+  params: AdminProjectListParams,
+): Promise<AdminProjectList> =>
+  axiosApiInstance
+    .get(`/projects/admin-list`, { params })
+    .then((response) => response.data);
+
+// Starts the project pipeline in the background. Only a basic-details-ready
+// project is scraped, the others just get the checks.
+export const runProjectPipeline = async (projectId: string) =>
+  axiosApiInstance
+    .post(`/projects/run-pipeline`, { projectId })
+    .then((response) => response.data);
 
 // Get a project by ID
 export const getProjectById = async (id: string) => {
@@ -181,27 +205,6 @@ export const deleteStatusComment = async (
   });
 };
 
-export const getProjectStatusCounts = async () => {
-  const endpoint = `/projects/status-counts`;
-  return axiosApiInstance.get(endpoint).then((response) => {
-    return response.data as {
-      total: number;
-      statusCounts: {
-        [key: string]: number;
-      };
-    };
-  });
-};
-
-// Pre-processes project data (drivers, developer history, investment comps
-// etc) on its own - generateScore below already does this first.
-export const processProjectData = async (projectId: string) => {
-  const endpoint = `/projects/process-data`;
-  return axiosApiInstance.post(endpoint, { projectId }).then((response) => {
-    return response.data;
-  });
-};
-
 // The score card's parts that can be generated on their own - the four
 // pillars, then the summary (pros/cons) written from them. Mirrors
 // SCORE_PARTS in the services' score-card-v3.js.
@@ -306,16 +309,6 @@ export const generateScoresStreamed = async (
   return result;
 };
 
-export const bulkUpdateProjectStatus = async (
-  projectIds: string[],
-  status: string,
-): Promise<{ success: boolean; updatedCount: number; skippedCount: number }> => {
-  const endpoint = `/projects/bulk-update-status`;
-  return axiosApiInstance
-    .post(endpoint, { projectIds, status })
-    .then((response) => response.data);
-};
-
 // One price check written by a script-server pricing run
 export interface PriceCheckRun {
   projectId: string;
@@ -346,11 +339,3 @@ export const getPriceCheckRuns = async (
     .get(`/projects/price-checks`, { params: limit ? { limit } : {} })
     .then((response) => response.data);
 };
-
-export const runProjectChecksForProject = async (projectId: string) => {
-  const endpoint = `/projects/run-checks`;
-  return axiosApiInstance.post(endpoint, { projectId }).then((response) => {
-    return response.data;
-  });
-};
-

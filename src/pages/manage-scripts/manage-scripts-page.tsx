@@ -1,7 +1,6 @@
 import { Tabs, Typography } from "antd";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BackendScriptsTab } from "./backend-scripts-tab";
 import { PricingUpdatesTab } from "./pricing-updates-tab";
 import { RunTab } from "./run-tab";
 import { RunsTab } from "./runs-tab";
@@ -12,7 +11,7 @@ export function ManageScriptsPage() {
   // that stored the run id (e.g. a project's priceChecks.runId)
   const [searchParams, setSearchParams] = useSearchParams();
   const runParam = searchParams.get("run") || undefined;
-  const [activeTab, setActiveTab] = useState(runParam ? "runs" : "backend");
+  const [activeTab, setActiveTab] = useState(runParam ? "runs" : "run");
   const [selectedJobId, setSelectedJobIdState] = useState<string | undefined>(
     runParam,
   );
@@ -37,11 +36,6 @@ export function ManageScriptsPage() {
   };
 
   const tabs = [
-    {
-      key: "backend",
-      label: "Backend Scripts",
-      children: <BackendScriptsTab />,
-    },
     {
       key: "run",
       label: "Scripts Repo",

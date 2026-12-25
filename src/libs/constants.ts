@@ -18,7 +18,6 @@ export const langsmithProjectId =
 
 export const queryKeys = {
   projects: "projects",
-  projectStatusCounts: "projectStatusCounts",
   lvnzyProjects: "lvnzyProjects",
   getProjectById: "getProjectById",
   getAllPlaces: "getAllPlaces",
@@ -42,6 +41,8 @@ export const queryKeys = {
   getAllGlossary: "getAllGlossary",
   getAllEmailReachouts: "getAllEmailReachouts",
   getAllEmailTemplates: "getAllEmailTemplates",
+  getEmailMetrics: "getEmailMetrics",
+  getEmailMetricsMessages: "getEmailMetricsMessages",
   getAllFeedbacks: "getAllFeedbacks",
   getAllTraces: "getAllTraces",
   getUserConversations: "getUserConversations",
@@ -60,7 +61,6 @@ export const queryKeys = {
   getEvalCases: "getEvalCases",
   getEvalRuns: "getEvalRuns",
   getEvalRun: "getEvalRun",
-  getScripts: "getScripts",
 
   getScriptManifest: "getScriptManifest",
   getScriptJobs: "getScriptJobs",

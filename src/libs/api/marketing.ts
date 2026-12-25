@@ -103,3 +103,82 @@ export const getGhostGlossaryPages = async (tag = 'glossary'): Promise<IGhostPag
     return [];
   }
 };
+
+// ------------------------------------------------------- Email metrics
+// Resend webhook events per email template (services:
+// /marketing/emails/stats and /marketing/emails/messages). Rates are
+// percentages: delivery and bounce of sent; open, click and complaint of
+// delivered; click-to-open of opened. null when there's nothing to divide by.
+
+export interface EmailMetricCounts {
+  sent: number;
+  delivered: number;
+  opened: number;
+  clicked: number;
+  bounced: number;
+  complained: number;
+  failed: number;
+  totalOpens: number;
+  totalClicks: number;
+  deliveryRate: number | null;
+  openRate: number | null;
+  clickRate: number | null;
+  clickToOpenRate: number | null;
+  bounceRate: number | null;
+  complaintRate: number | null;
+}
+
+export interface EmailTemplateMetrics extends EmailMetricCounts {
+  template: string | null; // null: untagged emails (sent before tracking)
+  lastSentAt: string | null;
+}
+
+export interface EmailMetricsResponse {
+  rows: EmailTemplateMetrics[];
+  totals: EmailMetricCounts;
+}
+
+export interface EmailMetricsMessage {
+  _id: string;
+  resendId: string;
+  template: string | null;
+  category: "template" | "test" | "unknown";
+  to: string[];
+  subject?: string;
+  sentAt?: string;
+  deliveredAt?: string;
+  delayedAt?: string;
+  openedAt?: string;
+  clickedAt?: string;
+  bouncedAt?: string;
+  complainedAt?: string;
+  failedAt?: string;
+  openCount: number;
+  clickCount: number;
+  clicks: { link: string | null; at: string }[];
+  bounce?: { type?: string | null; subType?: string | null; message?: string | null };
+}
+
+export interface EmailMetricsFilter {
+  days?: number; // emails sent in the last N days; all time without it
+  includeTest?: boolean;
+}
+
+const metricsParams = ({ days, includeTest }: EmailMetricsFilter) => ({
+  ...(days ? { days } : {}),
+  ...(includeTest ? { includeTest: true } : {}),
+});
+
+export const getEmailMetrics = async (filter: EmailMetricsFilter) => {
+  const response = await axiosApiInstance.get<EmailMetricsResponse>("/marketing/emails/stats", {
+    params: metricsParams(filter),
+  });
+  return response.data;
+};
+
+export const getEmailMetricsMessages = async (template: string | null, filter: EmailMetricsFilter) => {
+  const response = await axiosApiInstance.get<EmailMetricsMessage[]>("/marketing/emails/messages", {
+    params: { ...metricsParams(filter), ...(template ? { template } : {}), limit: 100 },
+  });
+  return response.data;
+};

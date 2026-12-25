@@ -4,27 +4,26 @@ import {
   CopyOutlined,
   DeleteOutlined,
   EditOutlined,
-  EyeOutlined,
+  FileTextOutlined,
+  StarFilled,
   SyncOutlined,
 } from "@ant-design/icons";
 import {
   Button,
   Checkbox,
   Col,
-  Divider,
-  Dropdown,
   Flex,
   Form,
   Input,
   List,
   MenuProps,
   Modal,
+  notification,
   Row,
-  Select,
   Spin,
-  Switch,
   Table,
   TableColumnType,
+  TableProps,
   Tag,
   Tooltip,
   Typography,
@@ -35,28 +34,29 @@ import { COLORS } from "../theme/colors";
 import { useAuth0 } from "@auth0/auth0-react";
 import ReactJson from "react-json-view";
 import { Link, useNavigate } from "react-router-dom";
-import { useFetchCorridors } from "../hooks/corridors-hooks";
 import {
   useAddStatusCommentMutation,
-  useBulkUpdateProjectStatusMutation,
   useDeleteProjectMutation,
   useDeleteStatusCommentMutation,
   useEditStatusCommentMutation,
-  useGenerateScoreCardMutation,
-  useGetAllProjects,
-  useGetProjectStatusCounts,
-  useProcessProjectDataMutation,
+  useGetAdminProjectList,
   useResolveProjectIssueMutation,
-  useRunProjectChecksMutation,
   useToggleStatusCommentResolvedMutation,
 } from "../hooks/project-hooks";
 import { useGetReraProjectById } from "../hooks/rera-projects-hooks";
 import { useDevice } from "../hooks/use-device";
+import { useReportGeneration } from "../hooks/use-report-generation";
+import {
+  AdminProjectList,
+  runProjectPipeline,
+  updateProject,
+} from "../libs/api/projects";
 import { GenerateScoreCardModal } from "./brick360/generate-score-card-modal";
-import { queryKeys } from "../libs/constants";
+import { ReportRunAlert } from "./brick360/report-run-alert";
+import { brickfiAppUrl, queryKeys } from "../libs/constants";
 import { queryClient } from "../libs/query-client";
 import { FONT_SIZES } from "../theme/font-sizes";
-import { IMedia, Project } from "../types/Project";
+import { AdminListProject, IMedia, Project } from "../types/Project";
 import { AVGSQFTRateDisplay } from "./common/avg-sqft-rate-display";
 import { ColumnSearch } from "./common/column-search";
 import { DeletePopconfirm } from "./common/delete-popconfirm";
@@ -71,72 +71,38 @@ const RESOLVABLE_ISSUE_FIELDS = [
   "Sqft Pricing",
 ];
 
-export const STATUS_OPTIONS = [
-  { label: "Basic Details Ready", value: "basic-details-ready" },
-  { label: "Data Populated", value: "data-populated" },
-  { label: "Data Verified", value: "data-verified" },
-  { label: "Report Ready", value: "report-ready" },
-  { label: "Report Verified", value: "report-verified" },
-  { label: "Disabled", value: "disabled" },
-  { label: "New", value: "new" },
+const PROJECT_TABS = [
+  { key: "ready-to-onboard", label: "To Onboard" },
+  { key: "data-populated", label: "Data Populated" },
+  { key: "report-pending", label: "Report Pending" },
+  { key: "report-ready", label: "Report Ready" },
 ];
 
-// statuses the bulk update can set, and the statuses a project must be in to
-// be bulk updated (mirrors the services bulk-update-status endpoint)
-const BULK_STATUS_OPTIONS = [
-  { label: "Basic Details Ready", value: "basic-details-ready" },
-  { label: "Data Populated", value: "data-populated" },
-  { label: "Data Verified", value: "data-verified" },
-];
-const BULK_UPDATABLE_STATUSES = [
-  "basic-details-ready",
-  "data-populated",
-  "data-verified",
-];
+// the statuses the generate-score endpoint accepts
+const REPORT_STATUSES = ["data-verified", "report-ready", "report-verified"];
 
-const ISSUE_TYPE_OPTIONS = [
-  { label: "RERA Number", value: "RERA Number" },
-  { label: "RERA Mapping", value: "RERA Mapping" },
-  { label: "Developer Mapping", value: "Developer Mapping" },
-  { label: "Location", value: "Location" },
-  { label: "Locality", value: "Locality" },
-  { label: "Amenities", value: "Amenities" },
-  { label: "Project Density", value: "Project Density" },
-  { label: "Media", value: "Media" },
-  { label: "Open Area", value: "Open Area" },
-  { label: "Unit Config/Pricing", value: "Unit Config/Pricing" },
-  { label: "Sqft Pricing", value: "Sqft Pricing" },
-  { label: "Home Types", value: "Home Types" },
-  { label: "Error", value: "Error" },
-];
+// what can be moved to report-ready
+const MOVABLE_STATUSES = ["data-populated", "data-verified"];
+
+// the column filters and searches, by column key - applied by the endpoint,
+// since the table only has the top rows
+type ListFilters = Parameters<
+  NonNullable<TableProps<AdminListProject>["onChange"]>
+>[1];
 
 export const ProjectsList: React.FC = () => {
   const { isMobile } = useDevice();
-  const { data: corridors } = useFetchCorridors();
 
   const [searchKeyword, setSearchKeyword] = useState<string>("");
-  const [projectStatusFilter, setProjectStatusFilter] = useState<string[]>(
-    [],
-  );
-
-  const [issueSeverity, setIssueSeverity] = useState<string>("");
-  const [issueType, setIssueType] = useState<string[]>([]);
-  const [pendingIssueType, setPendingIssueType] = useState<string[]>([]);
-  const [issueTypeDropdownOpen, setIssueTypeDropdownOpen] =
-    useState<boolean>(false);
-  const [pendingStatusFilter, setPendingStatusFilter] = useState<string[]>(
-    [],
-  );
-  const [statusFilterDropdownOpen, setStatusFilterDropdownOpen] =
-    useState<boolean>(false);
-  const [hasStatusComments, setHasStatusComments] = useState<boolean>(false);
-  const [developerPartnerFilter, setDeveloperPartnerFilter] =
-    useState<boolean>(false);
-  // the project whose score card dialog is open
-  const [scoreCardProject, setScoreCardProject] = useState<{
-    projectId: string;
-    projectName: string;
-  }>();
+  const [activeTab, setActiveTab] = useState<string>("");
+  const [filters, setFilters] = useState<ListFilters>({});
+  // what the Table is keyed by - changed to clear its column filters
+  const [tableKey, setTableKey] = useState(0);
+  const [scoreCardModalOpen, setScoreCardModalOpen] = useState(false);
+  const [startingPipeline, setStartingPipeline] = useState(false);
+  const [movingToReportReady, setMovingToReportReady] = useState(false);
+  const { reportRun, generateReports, dismissReportRun } =
+    useReportGeneration();
   const [projectIssuesSelected, setProjectIssuesSelected] = useState<{
     issues: any[];
     projectName: string;
@@ -174,63 +140,49 @@ export const ProjectsList: React.FC = () => {
   const deleteCommentMutation = useDeleteStatusCommentMutation({
     enableToasts: true,
   });
-  const processProjectDataMutation = useProcessProjectDataMutation({
-    enableToasts: false,
-  });
-  const generateScoreCardMutation = useGenerateScoreCardMutation({
-    enableToasts: false,
-  });
-  const runProjectChecksMutation = useRunProjectChecksMutation({
-    enableToasts: true,
-  });
-  const bulkUpdateStatusMutation = useBulkUpdateProjectStatusMutation();
   const [selectedProjectIds, setSelectedProjectIds] = useState<React.Key[]>(
     [],
   );
-  const [bulkStatus, setBulkStatus] = useState<string>();
-  const [isBulkStatusModalOpen, setIsBulkStatusModalOpen] = useState(false);
   const { user } = useAuth0();
 
-  // Helper to update specific project in cache without refetching - every
-  // cached projects list, since each filter combination is cached under its
-  // own [queryKeys.projects, params] key
+  // Helper to update specific project in cache without refetching - in every
+  // cached list, since each filter combination is cached under its own key
   const updateProjectInCache = (projectId: string, statusComment: any) => {
-    queryClient.setQueriesData(
-      { queryKey: [queryKeys.projects] },
-      (oldData: Project[] | undefined) => {
-        if (!oldData) return oldData;
-
-        return oldData.map((project) =>
-          project._id === projectId
-            ? { ...project, info: { ...project.info, statusComment } }
-            : project,
-        );
-      },
+    queryClient.setQueriesData<AdminProjectList>(
+      { queryKey: [queryKeys.projects, "admin-list"] },
+      (oldData) =>
+        oldData && {
+          ...oldData,
+          projects: oldData.projects.map((project) =>
+            project._id === projectId
+              ? { ...project, info: { ...project.info, statusComment } }
+              : project,
+          ),
+        },
     );
   };
+
+  const filterParam = (columnKey: string) =>
+    filters[columnKey]?.join(",") || undefined;
 
   // projectsLoading (any fetch, including a background refresh) only drives
   // the search box's spinner; the table only covers its rows on the first
   // load, or while showing the previous filter's rows (placeholder data)
   const {
-    data: projects,
+    data: projectList,
     isFetching: projectsLoading,
     isLoading: isProjectsFirstLoad,
     isPlaceholderData: isShowingPreviousProjects,
     refetch: refetchProjects,
-  } = useGetAllProjects({
-    searchKeyword,
-    issueSeverity: issueSeverity == "all" ? "" : issueSeverity,
-    statusFilter: projectStatusFilter.join(","),
-    issueType: issueType.join(","),
-    limit: 100,
-    sortBy: "updatedAt:desc",
-    hasStatusComments,
-    developerPartner: developerPartnerFilter,
+  } = useGetAdminProjectList({
+    tab: activeTab || undefined,
+    keyword: searchKeyword || undefined,
+    name: filterParam("name"),
+    developer: filterParam("developer"),
+    homeTypes: filterParam("homeType"),
+    issues: filterParam("internalChecks"),
   });
-
-  const { data: statusCounts, isLoading: isStatusCountsLoading } =
-    useGetProjectStatusCounts();
+  const projects = projectList?.projects;
 
   const deleteProjectMutation = useDeleteProjectMutation();
 
@@ -242,14 +194,7 @@ export const ProjectsList: React.FC = () => {
     deleteProjectMutation.mutate({ projectId: projectId });
   };
 
-  const parseDateString = (dateStr: string) => {
-    const [day, month, year] = dateStr.includes("-")
-      ? dateStr.split("-")
-      : dateStr.split("/");
-    return new Date(Number(year), Number(month) - 1, Number(day));
-  };
-
-  const columns: TableColumnType<Project>[] = [
+  const columns: TableColumnType<AdminListProject>[] = [
     {
       title: "Project Name",
       dataIndex: ["info", "name"],
@@ -258,7 +203,7 @@ export const ProjectsList: React.FC = () => {
       sortDirections: ["descend"],
       showSorterTooltip: false,
       ...ColumnSearch(["info", "name"]),
-      render: (name: string, record: Project, index: number) => (
+      render: (name: string, record: AdminListProject, index: number) => (
         <Flex
           style={{
             padding: 2,
@@ -276,6 +221,48 @@ export const ProjectsList: React.FC = () => {
                   {name.length > 20 ? `${name.substring(0, 20)}..` : name}
                 </Typography.Text>
               </Tooltip>
+              {record.info.reraNumber?.trim() ? (
+                <Tooltip
+                  title={
+                    <>
+                      <Typography.Text copyable style={{ color: "inherit" }}>
+                        {record.info.reraNumber}
+                      </Typography.Text>
+                      {record.info.reraProjectId ? (
+                        <div>Click the icon for the RERA details</div>
+                      ) : null}
+                    </>
+                  }
+                >
+                  <Button
+                    size="small"
+                    aria-label="RERA"
+                    onClick={() => {
+                      if (!record.info.reraProjectId) return;
+                      setSelectedReraProject({
+                        projectName: record.info.name,
+                        // the modal fetches the full record by this id
+                        reraProjectId: (record.info.reraProjectId as any)._id,
+                      });
+                    }}
+                    style={{
+                      width: 16,
+                      minWidth: 16,
+                      height: 16,
+                      padding: 0,
+                      border: "none",
+                      borderRadius: 3,
+                      background: "#595959",
+                      color: "white",
+                      fontSize: 10,
+                      fontWeight: 700,
+                      cursor: record.info.reraProjectId ? "pointer" : "default",
+                    }}
+                  >
+                    R
+                  </Button>
+                </Tooltip>
+              ) : null}
               <Typography.Text
                 copyable={{
                   text: record._id,
@@ -305,39 +292,61 @@ export const ProjectsList: React.FC = () => {
               )}
             </Flex>
           </Tag>
-          <Flex>
-            <Tag
-              style={{ textTransform: "capitalize" }}
-              color={
-                record.info.status == "report-verified"
-                  ? COLORS.greenIdentifier
-                  : "default"
+        </Flex>
+      ),
+    },
+    {
+      title: "Status",
+      dataIndex: ["info", "status"],
+      key: "status",
+      render: (status: string, record: AdminListProject) => (
+        <Flex align="center">
+          <Tag style={{ textTransform: "capitalize" }}>
+            {status.replace(/-/g, " ")}
+          </Tag>
+          {record.reportExists ? (
+            <Tooltip
+              title={
+                status === "report-verified"
+                  ? "Open report (verified)"
+                  : "Open report"
               }
             >
-              <Flex gap={2} align="center">
-                <span>{record.info.status.replace("-", " ")}</span>
-                {record.info.status == "report-verified" && record.info.reportStatus ? (
-                  <span
-                    style={{ cursor: "pointer", marginTop: "5px" }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      window.open(
-                        `https://brickfi.in/app/brick360/${record.info.reportStatus?.reportId}`,
-                        "_blank",
-                      );
-                    }}
-                  >
-                    <DynamicReactIcon
-                      color="white"
-                      iconName="IoNavigateCircleSharp"
-                      iconSet="io5"
-                      size={16}
-                    />
-                  </span>
-                ) : null}
-              </Flex>
+              <a
+                href={`${brickfiAppUrl}/app/brick360/${record.lvnzyProjectId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: "flex", marginRight: 8 }}
+              >
+                <DynamicReactIcon
+                  iconName="TbView360Number"
+                  iconSet="tb"
+                  size={22}
+                  color={
+                    status === "report-verified"
+                      ? COLORS.greenIdentifier
+                      : COLORS.textColorDark
+                  }
+                />
+              </a>
+            </Tooltip>
+          ) : null}
+          {record.pipeline?.status === "running" ? (
+            <Tag color="processing" icon={<SyncOutlined spin />}>
+              {record.pipeline.milestone || "Pipeline queued"}
             </Tag>
-          </Flex>
+          ) : null}
+          {record.pipeline?.status === "error" ? (
+            <Tooltip
+              title={record.pipeline.errors.map(({ milestone, error }) => (
+                <div key={milestone}>
+                  {milestone}: {error}
+                </div>
+              ))}
+            >
+              <Tag color="error">Pipeline failed</Tag>
+            </Tooltip>
+          ) : null}
         </Flex>
       ),
     },
@@ -345,62 +354,23 @@ export const ProjectsList: React.FC = () => {
     {
       title: "Developer",
       dataIndex: ["info", "developerId", "name"],
+      key: "developer",
       filters: [
         { text: "Developer Present", value: "present" },
         { text: "Developer Not Present", value: "absent" },
+        { text: "Developer Partner", value: "partner" },
       ],
-      onFilter: (value, record) => {
-        const hasDeveloper = !!(record.info.developerId as any)?.name;
-        return value === "present" ? hasDeveloper : !hasDeveloper;
-      },
+      render: (name: string | undefined, record: AdminListProject) => (
+        <Flex gap={4} align="center">
+          {name}
+          {(record.info.developerId as any)?.brkfiStatus?.isPartner ? (
+            <Tooltip title="Developer Partner">
+              <StarFilled style={{ color: COLORS.yellowIdentifier }} />
+            </Tooltip>
+          ) : null}
+        </Flex>
+      ),
     },
-    {
-      title: "Corridors",
-      dataIndex: ["info", "corridors"],
-      render: (projectCorridors: any) => {
-        if (!projectCorridors || !projectCorridors.length) {
-          return "-";
-        }
-        return (
-          <Flex style={{ width: 125, flexWrap: "wrap" }} gap={4}>
-            {projectCorridors.map((c: any) => {
-              // the table no longer waits for corridors - names fill in
-              // once they've loaded
-              const corridorObj = corridors?.find(
-                (corr) => corr._id == c.corridorId,
-              );
-              if (corridorObj) {
-                return (
-                  <Tag
-                    style={{
-                      fontSize: 10,
-                      padding: "4px 2px",
-                      height: 18,
-                      lineHeight: "70%",
-                    }}
-                  >
-                    {corridorObj.name}
-                  </Tag>
-                );
-              }
-            })}
-          </Flex>
-        );
-      },
-      filters: corridors?.map((c) => {
-        return {
-          text: c.name,
-          value: c._id,
-        };
-      }),
-      onFilter: (value, record) => {
-        const corrs = ((record.info.corridors || []) as any).map(
-          (c: any) => c.corridorId,
-        );
-        return corrs.includes(value);
-      },
-    },
-
     {
       title: "Sqft Rate",
       dataIndex: ["info", "rate"],
@@ -419,115 +389,13 @@ export const ProjectsList: React.FC = () => {
         return getRate(a) - getRate(b);
       },
 
-      render: (details: any, record: Project) => {
+      render: (details: any, record: AdminListProject) => {
         return (
           <AVGSQFTRateDisplay
             details={details}
             record={record}
             projects={projects}
           />
-        );
-      },
-    },
-    {
-      title: "RERA",
-      dataIndex: ["info", "reraNumber"],
-      key: "reraNumber",
-      width: "50px",
-      responsive: ["lg", "xl"],
-      sorter: (a, b) => {
-        if (!a.info.reraNumber && !b.info.reraNumber) return 0;
-        if (!a.info.reraNumber) return -1;
-        if (!b.info.reraNumber) return 1;
-        return a.info.reraNumber.localeCompare(b.info.reraNumber);
-      },
-      sortDirections: ["ascend", "descend"],
-      ...ColumnSearch(["info", "reraNumber"]),
-      render: (reraNumber: string, record: Project) => {
-        const hasReraData = !!record.info.reraProjectId;
-
-        return (
-          <Flex align="center" gap={4}>
-            <Tooltip title={reraNumber}>
-              <Typography.Text copyable style={{ width: 100 }} ellipsis={{}}>
-                {reraNumber || "-"}
-              </Typography.Text>
-            </Tooltip>
-            {hasReraData && (
-              <Tooltip title="View RERA Project Details">
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<EyeOutlined />}
-                  onClick={() =>
-                    setSelectedReraProject({
-                      projectName: record.info.name,
-                      // the list only carries the RERA record's timeline -
-                      // the modal fetches the full record by this id
-                      reraProjectId: (record.info.reraProjectId as any)?._id,
-                    })
-                  }
-                  style={{ padding: 0, height: "auto", minWidth: "auto" }}
-                />
-              </Tooltip>
-            )}
-          </Flex>
-        );
-      },
-    },
-    {
-      title: "Timeline",
-      dataIndex: [
-        "info",
-        "reraProjectId",
-        "projectDetails",
-        "listOfRegistrationsExtensions",
-      ],
-      key: "timeline",
-      width: "200px",
-      responsive: ["lg", "xl"],
-      sorter: (a: any, b: any) => {
-        const aExtensions =
-          a.info?.reraProjectId?.projectDetails
-            ?.listOfRegistrationsExtensions || [];
-        const bExtensions =
-          b.info?.reraProjectId?.projectDetails
-            ?.listOfRegistrationsExtensions || [];
-
-        const aEndDate =
-          aExtensions.length > 0
-            ? parseDateString(
-                aExtensions[aExtensions.length - 1].completionDate,
-              )
-            : new Date(0);
-        const bEndDate =
-          bExtensions.length > 0
-            ? parseDateString(
-                bExtensions[bExtensions.length - 1].completionDate,
-              )
-            : new Date(0);
-
-        return aEndDate.getTime() - bEndDate.getTime();
-      },
-      render: (extensions: any[]) => {
-        if (!extensions || extensions.length === 0) return "-";
-
-        const startDate = parseDateString(extensions[0].startDate);
-        const endDate = parseDateString(
-          extensions[extensions.length - 1].completionDate,
-        );
-
-        const formatDate = (date: Date) => {
-          return date.toLocaleDateString("en-US", {
-            month: "short",
-            year: "numeric",
-          });
-        };
-
-        return (
-          <Typography.Text>
-            {formatDate(startDate)} | {formatDate(endDate)}
-          </Typography.Text>
         );
       },
     },
@@ -646,49 +514,49 @@ export const ProjectsList: React.FC = () => {
         { text: "Villa", value: "villa" },
         { text: "Villament", value: "villament" },
       ],
-      onFilter: (value, record) => {
-        const types = record.info.homeType || [];
-        return types.includes(
-          value as
-            | "farmland"
-            | "plot"
-            | "villa"
-            | "rowhouse"
-            | "villament"
-            | "apartment"
-            | "penthouse",
-        );
-      },
     },
     {
       title: "Issues",
       dataIndex: "internalChecks",
       key: "internalChecks",
-      render: (internalChecks: any, record: Project) => {
-        if (!internalChecks || !internalChecks.lastChecked) {
-          return <Tag icon={<SyncOutlined />}></Tag>;
-        }
-        if (
-          !!internalChecks &&
-          internalChecks.lastChecked &&
-          !internalChecks.checks.length
-        ) {
-          return (
+      filters: [
+        { text: "Data Issues", value: "data-issues" },
+        { text: "Report Issues", value: "report-issues" },
+        { text: "Data Warnings", value: "data-warnings" },
+      ],
+      render: (internalChecks: any, record: AdminListProject) => {
+        // what the report is missing - shown next to the checks
+        const reportIssues = record.reportIssues.map((part) => ({
+          field: "Report",
+          issue: `${part} missing`,
+          severity: 5,
+          isReportIssue: true,
+        }));
+        const checks = internalChecks?.checks || [];
+        const neverChecked = !internalChecks?.lastChecked;
+        if (!checks.length && !reportIssues.length) {
+          return neverChecked ? (
+            <Tag icon={<SyncOutlined />}></Tag>
+          ) : (
             <Tag icon={<CheckCircleOutlined />} color="success">
               All Ok
             </Tag>
           );
         }
-        const resolvedIssues = internalChecks.checks.filter(
+        const resolvedIssues = checks.filter(
           (c: any) => c.resolved,
         );
-        const severeIssues = internalChecks.checks.filter(
+        const severeIssues = checks.filter(
           (c: any) => !c.resolved && c.severity == 5,
         );
-        const nonSevereIssues = internalChecks.checks.filter(
+        const nonSevereIssues = checks.filter(
           (c: any) => !c.resolved && c.severity < 5,
         );
-        const getIssuesLabel = (issues: any[], color: string) => {
+        const getIssuesLabel = (
+          issues: any[],
+          color: string,
+          label = "",
+        ) => {
           return (
             <Tag
               onClick={() => {
@@ -702,12 +570,16 @@ export const ProjectsList: React.FC = () => {
               color={color}
               bordered={false}
             >
-              {issues.length ? issues.length : 0}
+              {label}
+              {issues.length}
             </Tag>
           );
         };
         return (
-          <Flex>
+          <Flex wrap gap={4}>
+            {reportIssues.length
+              ? getIssuesLabel(reportIssues, "error", "Report: ")
+              : null}
             {resolvedIssues.length
               ? getIssuesLabel(resolvedIssues, "default")
               : null}
@@ -726,7 +598,6 @@ export const ProjectsList: React.FC = () => {
       sorter: (a, b) =>
         new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime(),
       key: "updatedAt",
-      defaultSortOrder: "descend",
       render: (date: string) => new Date(date).toLocaleDateString(),
     },
     {
@@ -735,7 +606,7 @@ export const ProjectsList: React.FC = () => {
       dataIndex: "_id",
       key: "_id",
 
-      render: (id: string, record: Project) => {
+      render: (id: string, record: AdminListProject) => {
         const hasComments =
           record.info?.statusComment?.comments &&
           record.info.statusComment.comments.length > 0;
@@ -745,138 +616,39 @@ export const ProjectsList: React.FC = () => {
 
         const shouldGreyIcon = hasComments && allCommentsResolved;
 
-        const canShowScoreCard = ["data-verified", "report-ready", "report-verified"].includes(
-          record.info.status,
-        );
-        const canShowRunChecks = !["basic-details-ready", "new", "disabled"].includes(
-          record.info.status,
-        );
-        const reportStatus = record.info.reportStatus?.status;
-        const isProcessing =
-          reportStatus === "pre-processing" ||
-          reportStatus === "report-processing";
-        const isError =
-          reportStatus === "pre-processing-error" ||
-          reportStatus === "report-processing-error";
-        const isProcessed =
-          reportStatus === "report-processed" ||
-          reportStatus === "pre-processed";
-
-        const getScoreCardTooltip = () => {
-          if (isProcessing || isProcessed) return `Status: ${reportStatus}`;
-          if (isError)
-            return `Error: ${record.info.reportStatus?.comments || reportStatus}`;
-          return "Generate Score Card";
-        };
-
-        const getScoreCardIcon = () => {
-          if (isProcessing) return "TbFileReport";
-          if (isError) return "TbReportOff";
-          if (isProcessed) return "TbFileReport";
-          return "TbReportAnalytics";
-        };
-
-        const getScoreCardColor = () => {
-          if (isError) return COLORS.redIdentifier;
-          if (reportStatus && reportStatus?.indexOf('pre-') > -1) return COLORS.yellowIdentifier;
-          if (reportStatus && reportStatus?.indexOf('report-') > -1) return COLORS.greenIdentifier;
-          return COLORS.textColorDark;
-        };
-
-        // opens the score card dialog (see the Modal at the bottom), where
-        // the parts to generate are picked
-        const handleGenerateScoreCard = () => {
-          setScoreCardProject({ projectId: id, projectName: record.info.name });
-        };
-
-        const getProcessDataTooltip = () => {
-          if (reportStatus === "pre-processing") return `Status: ${reportStatus}`;
-          if (reportStatus === "pre-processing-error")
-            return `Error: ${record.info.reportStatus?.comments || reportStatus}`;
-          return "Process Project Data";
-        };
-
-        const handleProcessProjectData = () => {
-          Modal.confirm({
-            title: "Process Project Data",
-            content: `Are you sure you want to process data for "${record.info.name}"? This process may take a few minutes.`,
-            okText: "Process",
-            cancelText: "Cancel",
-            onOk: () => {
-              processProjectDataMutation.mutate({ projectId: id });
-            },
-          });
-        };
-
-        const handleRunProjectChecks = () => {
-          Modal.confirm({
-            title: "Run Project Checks",
-            content: `Are you sure you want to run internal checks for "${record.info.name}"?`,
-            okText: "Run",
-            cancelText: "Cancel",
-            onOk: () => {
-              runProjectChecksMutation.mutate({ projectId: id });
-            },
-          });
-        };
-
         return (
           <Flex gap={8} justify="end" align="center">
-            {canShowRunChecks && (
-              <Tooltip title="Run Project Checks">
-                <Button
-                  type="link"
-                  shape="default"
-                  loading={
-                    runProjectChecksMutation.isPending &&
-                    runProjectChecksMutation.variables?.projectId === id
-                  }
-                  icon={
-                    <DynamicReactIcon
-                      color={COLORS.textColorDark}
-                      iconName="FaListCheck"
-                      iconSet="fa6"
+            {record.lvnzyProjectId && (
+              <>
+                <Tooltip title="Edit Report">
+                  <Link
+                    to={`/brick360/${record.lvnzyProjectId}`}
+                    target="_blank"
+                  >
+                    <Button
+                      type="link"
+                      icon={
+                        <EditOutlined style={{ color: COLORS.textColorDark }} />
+                      }
                     />
-                  }
-                  onClick={handleRunProjectChecks}
-                />
-              </Tooltip>
-            )}
-
-            {canShowScoreCard && (
-              <Tooltip title={getProcessDataTooltip()}>
-                <Button
-                  type="link"
-                  shape="default"
-                  disabled={reportStatus === "pre-processing"}
-                  icon={
-                    <DynamicReactIcon
-                      color={getScoreCardColor()}
-                      iconName="MdOutlineDataset"
-                      iconSet="md"
+                  </Link>
+                </Tooltip>
+                <Tooltip title="Report Data">
+                  <Link
+                    to={`/brick360Data/${record.lvnzyProjectId}`}
+                    target="_blank"
+                  >
+                    <Button
+                      type="link"
+                      icon={
+                        <FileTextOutlined
+                          style={{ color: COLORS.textColorDark }}
+                        />
+                      }
                     />
-                  }
-                  onClick={handleProcessProjectData}
-                />
-              </Tooltip>
-            )}
-
-            {canShowScoreCard && (
-              <Tooltip title={getScoreCardTooltip()}>
-                <Button
-                  type="link"
-                  shape="default"
-                  disabled={isProcessing}
-                  icon={
-                    <DynamicReactIcon
-                      color={getScoreCardColor()}
-                      iconName={getScoreCardIcon()}
-                      iconSet="tb"
-                    />
-                  }
-                  onClick={handleGenerateScoreCard}
-                />
-              </Tooltip>
+                  </Link>
+                </Tooltip>
+              </>
             )}
 
             {/* <Tooltip title="Manage Status Comments">
@@ -991,41 +763,159 @@ export const ProjectsList: React.FC = () => {
     },
   ];
 
-  // only selected projects still in the list and in an updatable status
-  const bulkEligibleProjects = (projects || []).filter(
-    (p) =>
-      selectedProjectIds.includes(p._id) &&
-      BULK_UPDATABLE_STATUSES.includes(p.info.status),
+  // only the ticked projects still in the list
+  const selectedProjects = (projects || []).filter((p) =>
+    selectedProjectIds.includes(p._id),
+  );
+  const reportable = selectedProjects.filter((p) =>
+    REPORT_STATUSES.includes(p.info.status),
+  );
+  const movableToReportReady = selectedProjects.filter((p) =>
+    MOVABLE_STATUSES.includes(p.info.status),
   );
 
-  const closeBulkStatusModal = () => {
-    setIsBulkStatusModalOpen(false);
-    setBulkStatus(undefined);
+  const handleGenerateReports = async (pillars: string[]) => {
+    setScoreCardModalOpen(false);
+    const succeeded = await generateReports(
+      Object.fromEntries(reportable.map((p) => [p._id, p.info.name])),
+      pillars,
+    );
+    if (succeeded) setSelectedProjectIds([]);
   };
 
-  const handleBulkStatusUpdate = async () => {
-    if (!bulkStatus || !bulkEligibleProjects.length) return;
-    try {
-      await bulkUpdateStatusMutation.mutateAsync({
-        projectIds: bulkEligibleProjects.map((p) => p._id),
-        status: bulkStatus,
+  const startPipeline = async () => {
+    setStartingPipeline(true);
+    const results = await Promise.allSettled(
+      selectedProjects.map((p) => runProjectPipeline(p._id)),
+    );
+    setStartingPipeline(false);
+
+    const failures = selectedProjects.flatMap((project, i) => {
+      const result = results[i];
+      return result.status === "rejected"
+        ? [{ project, reason: result.reason }]
+        : [];
+    });
+    const startedCount = selectedProjects.length - failures.length;
+    if (startedCount) {
+      notification.success({
+        message: `Pipeline started for ${startedCount} project(s)`,
       });
-      setSelectedProjectIds([]);
-      closeBulkStatusModal();
-    } catch {
-      // the hook shows the error notification; keep the dialog open to retry
     }
+    if (failures.length) {
+      notification.error({
+        message: `Couldn't start the pipeline for ${failures.length} project(s)`,
+        description: failures.map(({ project, reason }) => (
+          <div key={project._id}>
+            {project.info.name}:{" "}
+            {reason?.response?.data?.message || reason?.message}
+          </div>
+        )),
+      });
+    }
+    // failed ones stay ticked, to retry
+    setSelectedProjectIds(failures.map(({ project }) => project._id));
+    refetchProjects();
   };
 
-  const getStatusLabel = (status: string, label: string) => {
-    if (isStatusCountsLoading || !statusCounts) return label;
+  const confirmStartPipeline = () => {
+    const checksOnly = selectedProjects.filter(
+      (p) => p.info.status !== "basic-details-ready",
+    ).length;
+    Modal.confirm({
+      title: "Run Pipeline",
+      content: (
+        <>
+          <div>
+            Run the pipeline for {selectedProjects.length} project(s), in the
+            background?
+          </div>
+          {checksOnly ? (
+            <div>
+              {checksOnly} not in Basic Details Ready: scraping is skipped, only
+              the checks run.
+            </div>
+          ) : null}
+        </>
+      ),
+      okText: "Run",
+      // not returned, so the dialog closes right away
+      onOk: () => {
+        startPipeline();
+      },
+    });
+  };
 
-    if (status === "all") {
-      return `${label} (${statusCounts.total})`;
+  const moveToReportReady = async () => {
+    setMovingToReportReady(true);
+    const results = await Promise.allSettled(
+      movableToReportReady.map((p) =>
+        updateProject(p._id, {
+          info: { status: "report-ready" },
+        } as Partial<Project>),
+      ),
+    );
+    setMovingToReportReady(false);
+
+    const failed = movableToReportReady.filter(
+      (_, i) => results[i].status === "rejected",
+    );
+    const movedCount = movableToReportReady.length - failed.length;
+    if (movedCount) {
+      notification.success({
+        message: `${movedCount} project(s) moved to Report Ready`,
+      });
     }
+    if (failed.length) {
+      notification.error({
+        message: `Couldn't move ${failed.length} project(s)`,
+        description: failed.map((p) => p.info.name).join(", "),
+      });
+    }
+    // failed ones stay ticked, to retry
+    setSelectedProjectIds(failed.map((p) => p._id));
+    refetchProjects();
+  };
 
-    const count = statusCounts.statusCounts[status];
-    return count !== undefined ? `${label} (${count})` : label;
+  const confirmMoveToReportReady = () => {
+    const notEligible = selectedProjects.filter(
+      (p) => !movableToReportReady.includes(p),
+    );
+    Modal.confirm({
+      title: "Move to Report Ready",
+      content: (
+        <>
+          <div>
+            {movableToReportReady.length
+              ? `Move ${movableToReportReady.length} project(s) to Report Ready?`
+              : "None of the selected projects can be moved."}
+          </div>
+          {notEligible.length ? (
+            <div style={{ marginTop: 12 }}>
+              <Typography.Text strong>
+                Not eligible ({notEligible.length})
+              </Typography.Text>
+              <div style={{ maxHeight: 240, overflowY: "auto" }}>
+                {notEligible.map((p) => (
+                  <div key={p._id}>
+                    {p.info.name}{" "}
+                    <Typography.Text type="secondary">
+                      ({p.info.status.replace(/-/g, " ")})
+                    </Typography.Text>
+                  </div>
+                ))}
+              </div>
+              <Typography.Text type="secondary">
+                Only Data Populated and Data Verified projects can be moved.
+              </Typography.Text>
+            </div>
+          ) : null}
+        </>
+      ),
+      okText: "Move",
+      okButtonProps: { disabled: !movableToReportReady.length },
+      onOk: moveToReportReady,
+    });
   };
 
   return (
@@ -1050,221 +940,32 @@ export const ProjectsList: React.FC = () => {
                 }}
                 onSearch={(value: string) => {
                   setSearchKeyword(value);
-                  setProjectStatusFilter([]);
-                  setIssueSeverity("");
-                  setIssueType([]);
-                  setPendingIssueType([]);
-                  setHasStatusComments(false);
-                  setDeveloperPartnerFilter(false);
+                  setActiveTab("");
+                  setFilters({});
+                  setTableKey((key) => key + 1);
                 }}
                 enterButton="Search"
                 style={{ width: 300 }}
               />
-               <Select
-              mode="multiple"
-              allowClear
-              value={pendingStatusFilter}
-              onChange={(value) => setPendingStatusFilter(value)}
-              open={statusFilterDropdownOpen}
-              onDropdownVisibleChange={(open) => {
-                if (open) {
-                  setPendingStatusFilter(projectStatusFilter);
-                }
-                setStatusFilterDropdownOpen(open);
-              }}
-              placeholder={getStatusLabel("all", "All Statuses")}
-              style={{ width: 260 }}
-              maxTagCount="responsive"
-              options={STATUS_OPTIONS.map((s) => ({
-                label: getStatusLabel(s.value, s.label),
-                value: s.value,
-              }))}
-              dropdownRender={(menu) => (
-                <div>
-                  {menu}
-                  <Divider style={{ margin: "4px 0" }} />
-                  <Flex
-                    justify="space-between"
-                    align="center"
-                    style={{ padding: "4px 8px" }}
+              <Flex gap={4} align="center">
+                {PROJECT_TABS.map(({ key, label }) => (
+                  <Tag.CheckableTag
+                    key={key}
+                    checked={activeTab === key}
+                    // clicking the active one goes back to every project
+                    onChange={(checked) => setActiveTab(checked ? key : "")}
+                    style={{
+                      padding: "4px 12px",
+                      fontSize: 14,
+                      borderRadius: 16,
+                      border: `1px solid ${COLORS.borderColorDark}`,
+                    }}
                   >
-                    <Button
-                      type="link"
-                      size="small"
-                      style={{ padding: 0 }}
-                      onClick={() => {
-                        setPendingStatusFilter(
-                          pendingStatusFilter.length === STATUS_OPTIONS.length
-                            ? []
-                            : STATUS_OPTIONS.map((o) => o.value),
-                        );
-                      }}
-                    >
-                      {pendingStatusFilter.length === STATUS_OPTIONS.length
-                        ? "Clear All"
-                        : "Select All"}
-                    </Button>
-                    <Button
-                      type="primary"
-                      size="small"
-                      onClick={() => {
-                        setProjectStatusFilter(pendingStatusFilter);
-                        setStatusFilterDropdownOpen(false);
-                      }}
-                    >
-                      Apply
-                    </Button>
-                  </Flex>
-                </div>
-              )}
-            />
-              <Select
-                value={issueSeverity || "all"}
-                onChange={(value) => {
-                  setSearchKeyword("");
-                  setIssueSeverity(value);
-                }}
-                placeholder="Filter by issue"
-                options={[
-                  {
-                    label: (
-                      <Typography.Text
-                        style={{
-                          color:
-                            issueSeverity == "all"
-                              ? COLORS.textColorDark
-                              : COLORS.textColorDark,
-                        }}
-                      >
-                        All Severity
-                      </Typography.Text>
-                    ),
-                    value: "all",
-                  },
-                  {
-                    label: (
-                      <Typography.Text
-                        style={{
-                          color:
-                            issueSeverity == "ok"
-                              ? COLORS.textColorDark
-                              : COLORS.greenIdentifier,
-                        }}
-                      >
-                        All good
-                      </Typography.Text>
-                    ),
-                    value: "ok",
-                  },
-                  {
-                    label: (
-                      <Typography.Text
-                        style={{
-                          color:
-                            issueSeverity == "blocker"
-                              ? COLORS.textColorDark
-                              : COLORS.redIdentifier,
-                        }}
-                      >
-                        Blocker
-                      </Typography.Text>
-                    ),
-                    value: "blocker",
-                  },
-                  {
-                    label: (
-                      <Typography.Text
-                        style={{
-                          color:
-                            issueSeverity == "review"
-                              ? COLORS.textColorDark
-                              : COLORS.yellowIdentifier,
-                        }}
-                      >
-                        Review
-                      </Typography.Text>
-                    ),
-                    value: "review",
-                  },
-                ]}
-              />
-              <Flex gap={8} align="center">
-                <Typography.Text style={{ whiteSpace: "nowrap" }}>
-                  Developer Partner
-                </Typography.Text>
-                <Switch
-                  checked={developerPartnerFilter}
-                  onChange={(checked) => setDeveloperPartnerFilter(checked)}
-                />
+                    {label}
+                    {projectList ? ` (${projectList.tabCounts[key] || 0})` : ""}
+                  </Tag.CheckableTag>
+                ))}
               </Flex>
-              <Select
-                mode="multiple"
-                allowClear
-                value={pendingIssueType}
-                onChange={(value) => {
-                  setPendingIssueType(value);
-                }}
-                open={issueTypeDropdownOpen}
-                onDropdownVisibleChange={(open) => {
-                  if (open) {
-                    setPendingIssueType(issueType);
-                  }
-                  setIssueTypeDropdownOpen(open);
-                }}
-                placeholder="Filter by issue type"
-                style={{ width: 200 }}
-                maxTagCount="responsive"
-                options={ISSUE_TYPE_OPTIONS}
-                dropdownRender={(menu) => (
-                  <div>
-                    {menu}
-                    <Divider style={{ margin: "4px 0" }} />
-                    <Flex
-                      justify="space-between"
-                      align="center"
-                      style={{ padding: "4px 8px" }}
-                    >
-                      <Button
-                        type="link"
-                        size="small"
-                        style={{ padding: 0 }}
-                        onClick={() => {
-                          setPendingIssueType(
-                            pendingIssueType.length ===
-                              ISSUE_TYPE_OPTIONS.length
-                              ? []
-                              : ISSUE_TYPE_OPTIONS.map((o) => o.value),
-                          );
-                        }}
-                      >
-                        {pendingIssueType.length === ISSUE_TYPE_OPTIONS.length
-                          ? "Clear All"
-                          : "Select All"}
-                      </Button>
-                      <Button
-                        type="primary"
-                        size="small"
-                        onClick={() => {
-                          setIssueType(pendingIssueType);
-                          setIssueTypeDropdownOpen(false);
-                        }}
-                      >
-                        Apply
-                      </Button>
-                    </Flex>
-                  </div>
-                )}
-              />
-              {/* <Flex gap={8} align="center">
-                <Typography.Text style={{ whiteSpace: "nowrap" }}>
-                  Additional Review
-                </Typography.Text>
-                <Switch
-                  checked={hasStatusComments}
-                  onChange={(checked) => setHasStatusComments(checked)}
-                />
-              </Flex> */}
-              
             </Flex>
 
            
@@ -1275,19 +976,41 @@ export const ProjectsList: React.FC = () => {
           <Flex gap={8}>
             <Tooltip
               title={
-                !bulkEligibleProjects.length
-                  ? "Select projects in Basic Details Ready, Data Populated or Data Verified status"
-                  : undefined
+                selectedProjects.length
+                  ? undefined
+                  : "Select projects first"
               }
             >
               <Button
-                disabled={!bulkEligibleProjects.length}
-                onClick={() => setIsBulkStatusModalOpen(true)}
+                disabled={!selectedProjects.length}
+                loading={startingPipeline}
+                onClick={confirmStartPipeline}
               >
-                Bulk Update Status
-                {bulkEligibleProjects.length
-                  ? ` (${bulkEligibleProjects.length})`
-                  : ""}
+                Run Pipeline
+                {selectedProjects.length ? ` (${selectedProjects.length})` : ""}
+              </Button>
+            </Tooltip>
+            <Button
+              disabled={!selectedProjects.length || !!reportRun?.running}
+              loading={movingToReportReady}
+              onClick={confirmMoveToReportReady}
+            >
+              Move to Report Ready
+            </Button>
+            <Tooltip
+              title={
+                reportable.length
+                  ? undefined
+                  : "Select projects in Data Verified, Report Ready or Report Verified status"
+              }
+            >
+              <Button
+                disabled={!reportable.length}
+                loading={!!reportRun?.running}
+                onClick={() => setScoreCardModalOpen(true)}
+              >
+                Generate Reports
+                {reportable.length ? ` (${reportable.length})` : ""}
               </Button>
             </Tooltip>
             <Button
@@ -1302,73 +1025,53 @@ export const ProjectsList: React.FC = () => {
         </Col>
       </Row>
 
-      {isProjectsFirstLoad || isShowingPreviousProjects ? "..":   <Typography.Text
+      {reportRun ? (
+        <ReportRunAlert reportRun={reportRun} onClose={dismissReportRun} />
+      ) : null}
+
+      <Typography.Text
         style={{ display: "block", padding: "0 10px", marginBottom: 8 }}
       >
-        Total <span style={{fontWeight: 800}}>{projects?.length || 0}</span> projects shown
-      </Typography.Text>}
-
+        {isProjectsFirstLoad || isShowingPreviousProjects
+          ? ".."
+          : `Showing ${projects?.length || 0} of ${projectList?.total || 0} projects, most urgent first`}
+      </Typography.Text>
 
       <Table
+        key={tableKey}
         dataSource={projects}
         columns={columns}
         rowKey="_id"
+        onChange={(_pagination, tableFilters, _sorter, { action }) => {
+          if (action === "filter") setFilters(tableFilters);
+        }}
         rowSelection={{
           selectedRowKeys: selectedProjectIds,
           onChange: (keys) => setSelectedProjectIds(keys),
           getCheckboxProps: (record) => ({
-            disabled: !BULK_UPDATABLE_STATUSES.includes(record.info.status),
+            disabled:
+              !!reportRun?.running ||
+              startingPipeline ||
+              record.pipeline?.status === "running",
           }),
         }}
         loading={isProjectsFirstLoad || isShowingPreviousProjects}
         pagination={false}
       />
-      <Modal
-        title={`Bulk Update Status (${bulkEligibleProjects.length} project${
-          bulkEligibleProjects.length === 1 ? "" : "s"
-        })`}
-        open={isBulkStatusModalOpen}
-        onOk={handleBulkStatusUpdate}
-        onCancel={closeBulkStatusModal}
-        okText="Update"
-        okButtonProps={{
-          disabled: !bulkStatus || !bulkEligibleProjects.length,
-          loading: bulkUpdateStatusMutation.isPending,
-        }}
-        width={600}
-        destroyOnClose
-      >
-        <Flex vertical gap={12} style={{ marginTop: 16 }}>
-          <Select
-            placeholder="Set status to"
-            value={bulkStatus}
-            onChange={(value) => setBulkStatus(value)}
-            options={BULK_STATUS_OPTIONS}
-            style={{ width: 200 }}
-          />
-          <Typography.Paragraph
-            style={{ maxHeight: 300, overflowY: "auto", marginBottom: 0 }}
-          >
-            {bulkEligibleProjects.map((p) => p.info.name).join(", ")}
-          </Typography.Paragraph>
-        </Flex>
-      </Modal>
       <JsonProjectImport
         isModalOpen={isJsonImportModalOpen}
         setIsModalOpen={setIsJsonImportModalOpen}
       />
       <GenerateScoreCardModal
-        open={!!scoreCardProject}
-        subject={scoreCardProject?.projectName || ""}
-        onGenerate={(pillars) => {
-          if (!scoreCardProject) return;
-          generateScoreCardMutation.mutate({
-            projectId: scoreCardProject.projectId,
-            pillars: pillars.length ? pillars : undefined,
-          });
-          setScoreCardProject(undefined);
-        }}
-        onCancel={() => setScoreCardProject(undefined)}
+        open={scoreCardModalOpen}
+        subject={
+          reportable.length === 1
+            ? reportable[0].info.name
+            : `${reportable.length} projects`
+        }
+        multiple={reportable.length > 1}
+        onGenerate={handleGenerateReports}
+        onCancel={() => setScoreCardModalOpen(false)}
       />
       <Modal
         title={projectIssuesSelected?.projectName}
@@ -1426,7 +1129,7 @@ export const ProjectsList: React.FC = () => {
                       </Typography.Text>
                     ) : null}
                   </Flex>
-                  {i.resolved ? (
+                  {i.isReportIssue ? null : i.resolved ? (
                     <Flex vertical style={{  }}>
                       <Typography.Text>Resolved</Typography.Text>
                       <Typography.Text
