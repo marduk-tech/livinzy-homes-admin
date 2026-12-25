@@ -9,7 +9,6 @@ import { AuthCallback } from "../components/auth/auth-callback";
 import { Unauthorized } from "../components/auth/unauthorized";
 import AskPage from "../pages/ask-page";
 import { Brick360Data } from "../pages/brick360-projects/brick360-data";
-import { Brick360ListPage } from "../pages/brick360-projects/brick360-list";
 import { Brick360Full } from "../pages/brick360-projects/brick360-project";
 import { BrickfiConfig } from "../pages/brickfi-config";
 import { BrickfiLoggerPage } from "../pages/brickfi-logger-page";
@@ -48,7 +47,8 @@ export const Router = () => {
 
         <Route path="/projects/create" element={<CreateProjectPage />} />
 
-        <Route path="/brick360" element={<Brick360ListPage />}></Route>
+        {/* merged into the projects list */}
+        <Route path="/brick360" element={<Navigate to="/projects" replace />} />
         <Route
           path="/brick360/:brick360ProjectId?"
           element={<Brick360Full />}

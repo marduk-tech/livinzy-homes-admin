@@ -417,7 +417,7 @@ export function IvyProjectMapping() {
       onError: (err) => message.error(errorMessage(err, "Matching failed")),
     });
 
-  // filter options for the project status column - the statuses present
+  // filter options for the project status column - the statuses present.
   const projectStatusFilters = useMemo(() => {
     const statuses = new Set(rows.flatMap(rowProjectStatuses));
     return [...statuses]

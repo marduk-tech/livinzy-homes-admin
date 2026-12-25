@@ -280,3 +280,18 @@ export interface ProjectStructure {
   layout: ProjectField[];
   otherDetails: ProjectField[];
 }
+
+// a row of the admin projects table (GET /projects/admin-list)
+export interface AdminListProject extends Project {
+  // its Brick360 entry, null when it was never processed
+  lvnzyProjectId: string | null;
+  reportExists: boolean;
+  // the pillars and "pillar.criteria" its report is missing
+  reportIssues: string[];
+  // its project pipeline: running (no milestone yet while it waits its turn),
+  // or the milestones whose latest run failed. null for neither.
+  pipeline:
+    | { status: "running"; milestone?: string }
+    | { status: "error"; errors: { milestone: string; error: string }[] }
+    | null;
+}
