@@ -604,9 +604,13 @@ export function ProjectDetails({ projectId }: ProjectFormProps) {
           }
         }
 
-        // Only include media if it changed
-        if (values.media) {
-          const updatedMedia = values.media.map(
+        // Only include media if it changed. Read from the form's store, not
+        // `values`: validateFields only returns the fields on screen, so the
+        // media not shown (floorplans, "na" images, videos, documents) would
+        // be saved empty or left out.
+        const storedMedia: IMedia[] | undefined = form.getFieldValue("media");
+        if (storedMedia) {
+          const updatedMedia = storedMedia.map(
             (item: IMedia, index: number) => ({
               ...item,
               isPreview: index === previewImageIndex,
