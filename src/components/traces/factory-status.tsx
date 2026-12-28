@@ -51,8 +51,14 @@ const stageLink = (status: FactoryStatus | undefined, issueUrl: string) => {
   if (status?.stage === "prompt-review" && status.promptRevision) {
     return BRICKFI_LOGGER_PATHS.revision(status.promptRevision.id);
   }
-  const prs = status?.pullRequests ?? [];
-  const pr = prs.find((p) => p.state === "open") ?? prs[0];
+  // a PR from an earlier round shouldn't hide the new plan
+  const prs =
+    status?.stage === "pr-open" || status?.stage === "done"
+      ? (status.pullRequests ?? [])
+      : [];
+  const pr =
+    prs.find((p) => p.state === "open") ??
+    prs.find((p) => p.state === "merged");
   return pr?.url ?? status?.resultUrl ?? status?.triageCommentUrl ?? issueUrl;
 };
 
