@@ -54,11 +54,19 @@ export const sendReportEmail = async (
 export const sendUserTemplateEmail = async (
   userId: string,
   templateId: string,
-  variables?: Record<string, string>
-): Promise<{ success: boolean; id: string; email: string }> => {
+  variables?: Record<string, string>,
+  // the signed-in admin - recorded on the user's lead trail entry
+  sentBy?: string
+): Promise<{
+  success: boolean;
+  id: string;
+  email: string;
+  trailRecorded: boolean;
+}> => {
   const { data } = await axiosApiInstance.post(
     `/user/${userId}/send-template-email`,
-    { templateId, variables }
+    { templateId, variables },
+    sentBy ? { headers: { "x-admin-user": sentBy } } : undefined
   );
   return data;
 };

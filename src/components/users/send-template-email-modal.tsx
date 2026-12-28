@@ -1,3 +1,4 @@
+import { useAuth0 } from "@auth0/auth0-react";
 import { MailOutlined } from "@ant-design/icons";
 import { Flex, Input, Modal, Select, Tag, Typography } from "antd";
 import { useEffect, useState } from "react";
@@ -19,6 +20,7 @@ export function SendTemplateEmailModal({
   user?: User;
   onClose: () => void;
 }) {
+  const { user: authUser } = useAuth0();
   const [templateId, setTemplateId] = useState<string | undefined>();
   const [variables, setVariables] = useState<Record<string, string>>({});
   const { data: templates, isLoading, isError } = useFetchEmailTemplates();
@@ -50,6 +52,7 @@ export function SendTemplateEmailModal({
         variables: Object.fromEntries(
           Object.entries(variables).filter(([, value]) => value.trim()),
         ),
+        sentBy: authUser?.email,
       },
       { onSuccess: () => onClose() },
     );

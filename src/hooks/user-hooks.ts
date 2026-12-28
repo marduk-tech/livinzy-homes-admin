@@ -128,14 +128,24 @@ export function useSendUserTemplateEmailMutation() {
       userId,
       templateId,
       variables,
+      sentBy,
     }: {
       userId: string;
       templateId: string;
       variables?: Record<string, string>;
-    }) => sendUserTemplateEmail(userId, templateId, variables),
+      sentBy?: string;
+    }) => sendUserTemplateEmail(userId, templateId, variables, sentBy),
 
-    onSuccess: ({ email }) => {
-      notification.success({ message: `Email sent to ${email}` });
+    onSuccess: ({ email, trailRecorded }) => {
+      if (trailRecorded === false) {
+        notification.warning({
+          message: `Email sent to ${email}, but not added to the lead trail`,
+        });
+      } else {
+        notification.success({ message: `Email sent to ${email}` });
+      }
+      // the lead trail has a new entry
+      queryClient.invalidateQueries({ queryKey: [queryKeys.getAllUsers] });
     },
 
     onError: (error: AxiosError<any>) => {
