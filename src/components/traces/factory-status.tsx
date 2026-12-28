@@ -6,6 +6,7 @@ import {
   useStartFactoryRunMutation,
 } from "../../hooks/factory-hooks";
 import { FactoryStage, FactoryStatus } from "../../types/brickchat-feedback";
+import { BRICKFI_LOGGER_PATHS } from "./brickfi-logger-paths";
 
 const STAGE_TAGS: Record<FactoryStage, { label: string; color: string }> = {
   "not-started": { label: "Not started", color: "default" },
@@ -13,6 +14,7 @@ const STAGE_TAGS: Record<FactoryStage, { label: string; color: string }> = {
   "plan-ready": { label: "Plan ready", color: "gold" },
   "needs-input": { label: "Needs your input", color: "volcano" },
   fixing: { label: "Fixing", color: "processing" },
+  "prompt-review": { label: "Approve prompt", color: "gold" },
   "pr-open": { label: "PR open", color: "purple" },
   done: { label: "Done", color: "green" },
   failed: { label: "Failed", color: "red" },
@@ -31,6 +33,8 @@ const stageTooltip = (status: FactoryStatus) => {
       return "There are questions for you on the GitHub issue";
     case "failed":
       return status.error ?? "Claude couldn't finish. See the GitHub issue.";
+    case "prompt-review":
+      return "Claude drafted a prompt change. Approve it to make it live";
     case "pr-open":
     case "done":
       return prs.map((pr) => `${pr.repo}#${pr.number} (${pr.state})`).join(", ");
@@ -41,9 +45,12 @@ const stageTooltip = (status: FactoryStatus) => {
   }
 };
 
-// Where a click on the tag goes: the PR once there is one, then whatever
-// Claude last wrote, otherwise the issue
+// Where a click on the tag goes: a prompt change to approve, the PR once
+// there is one, then whatever Claude last wrote, otherwise the issue
 const stageLink = (status: FactoryStatus | undefined, issueUrl: string) => {
+  if (status?.stage === "prompt-review" && status.promptRevision) {
+    return BRICKFI_LOGGER_PATHS.revision(status.promptRevision.id);
+  }
   const prs = status?.pullRequests ?? [];
   const pr = prs.find((p) => p.state === "open") ?? prs[0];
   return pr?.url ?? status?.resultUrl ?? status?.triageCommentUrl ?? issueUrl;
@@ -138,6 +145,16 @@ export function FactoryActions({ status }: { status?: FactoryStatus }) {
       {canFix && (
         <Button size="small" type="primary" onClick={() => openModal("fix")}>
           Approve fix
+        </Button>
+      )}
+      {status.promptRevision?.status === "draft" && (
+        <Button
+          size="small"
+          type="primary"
+          href={BRICKFI_LOGGER_PATHS.revision(status.promptRevision.id)}
+          target="_blank"
+        >
+          Review prompt
         </Button>
       )}
       {canInvestigate && (

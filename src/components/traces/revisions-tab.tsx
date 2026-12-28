@@ -14,6 +14,7 @@ import {
 } from "antd";
 import dayjs from "dayjs";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   useGenerateRevisionMutation,
   useGetRevisionGroups,
@@ -257,7 +258,11 @@ export function RevisionsTab() {
   const [statusFilter, setStatusFilter] = useState<
     BrickchatRevisionStatus | "all"
   >("draft");
-  const [viewingId, setViewingId] = useState<string | null>(null);
+  // in the URL, so a Factory PR can link straight to its revision
+  const [searchParams, setSearchParams] = useSearchParams();
+  const viewingId = searchParams.get("id");
+  const setViewingId = (id: string | null) =>
+    setSearchParams(id ? { id } : {}, { replace: true });
   const viewing = revisions.data?.find((r) => r._id === viewingId) ?? null;
 
   const filtered =
