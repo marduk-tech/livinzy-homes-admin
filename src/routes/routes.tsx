@@ -94,6 +94,10 @@ export const Router = () => {
           element={<BrickfiLoggerPage tab="offerings" />}
         />
         <Route
+          path="/brickfi-logger/factory"
+          element={<BrickfiLoggerPage tab="factory" />}
+        />
+        <Route
           path="/traces"
           element={<Navigate to="/brickfi-logger/threads" replace />}
         />

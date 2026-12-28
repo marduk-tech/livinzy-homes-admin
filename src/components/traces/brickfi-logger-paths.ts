@@ -10,6 +10,7 @@
 //   /brickfi-logger/evals              -> eval cases and runs
 //   /brickfi-logger/evals/:runId       -> evals tab with that run open
 //   /brickfi-logger/offerings          -> Brickfi offerings tab
+//   /brickfi-logger/factory            -> Factory tasks tab
 export const BRICKFI_LOGGER_BASE = "/brickfi-logger";
 
 export const BRICKFI_LOGGER_TABS = {
@@ -19,6 +20,7 @@ export const BRICKFI_LOGGER_TABS = {
   revisions: "revisions",
   evals: "evals",
   offerings: "offerings",
+  factory: "factory",
 } as const;
 
 export type BrickfiLoggerTab =

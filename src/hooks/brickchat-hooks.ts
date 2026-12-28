@@ -37,6 +37,7 @@ import { BrickchatRevisionStatus } from "../types/brickchat-revision";
 import { errorMessage } from "../libs/api-error";
 import { queryKeys } from "../libs/constants";
 import { queryClient } from "../libs/query-client";
+import { useIdToken } from "./use-id-token";
 import { BrickchatFeedback, FactoryRepo } from "../types/brickchat-feedback";
 
 export function useGetBrickchatLog(threadId: string | null | undefined) {
@@ -152,16 +153,17 @@ export function useFactoryStatuses(ids: string[]) {
 }
 
 export function useSendFeedbackToFactoryMutation() {
+  const getIdToken = useIdToken();
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       repo,
-      requestedBy,
+      account,
     }: {
       id: string;
       repo: FactoryRepo;
-      requestedBy?: string;
-    }) => sendFeedbackToFactory(id, { repo, requestedBy }),
+      account: string;
+    }) => sendFeedbackToFactory(id, { repo, account }, await getIdToken()),
     onError: (error) => {
       notification.error({
         message: errorMessage(error, "Failed to send to Factory"),

@@ -410,7 +410,7 @@ const getColumns = (
   {
     title: "Factory",
     key: "factory",
-    width: 150,
+    width: 170,
     render: (_, record) => <SendToFactoryButton feedback={record} compact />,
   },
   {

@@ -125,15 +125,17 @@ export const updateBrickchatFeedbackAssessment = async (
   return data;
 };
 
-// Files the feedback as a GitHub issue that Mastra Factory picks up -
-// returns the existing issue if it was already sent
+// Files the feedback as a GitHub issue and starts Claude on it - returns the
+// existing issue if it was already sent
 export const sendFeedbackToFactory = async (
   id: string,
-  body: { repo: FactoryRepo; requestedBy?: string },
+  body: { repo: FactoryRepo; account: string },
+  idToken: string,
 ): Promise<BrickchatFeedback> => {
   const { data } = await axiosApiInstance.post<BrickchatFeedback>(
     `/brickchat-feedback/${id}/github-issue`,
     body,
+    { headers: { Authorization: `Bearer ${idToken}` } },
   );
   return data;
 };

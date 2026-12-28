@@ -110,8 +110,7 @@ export interface BrickchatFeedbackAssessment {
   confirmedAt?: string;
 }
 
-// repos linked to the brickfi Factory - the agent can change all of them,
-// this only picks where the issue is filed
+// repos Factory can change - picking one only tells it where to look first
 export const FACTORY_REPOS = [
   "livinzy-homes-services",
   "livinzy-homes-admin",
@@ -125,10 +124,18 @@ export interface BrickchatFeedbackGithubIssue {
   url: string;
   createdAt: string;
   createdBy?: string;
+  // missing on issues Mastra Factory worked on
+  runner?: "claude";
 }
 
 // Where Factory is with a sent feedback, read from its GitHub issue
 export type FactoryStage =
+  | "not-started"
+  | "investigating"
+  | "plan-ready"
+  | "fixing"
+  | "failed"
+  // only on issues Mastra Factory worked on
   | "triaging"
   | "needs-input"
   | "in-progress"
@@ -151,11 +158,35 @@ export interface FactoryStatus {
   issueState?: "open" | "closed";
   closedReason?: string;
   triageCommentUrl?: string;
+  issueNumber?: number;
+  // the claude.ai account of the latest run
+  account?: string;
+  // Claude's latest plan, questions or fix summary
+  resultUrl?: string;
+  planCommentUrl?: string;
+  // the latest run's claude.ai session
+  sessionUrl?: string;
   pullRequests?: FactoryPullRequest[];
   checkedAt?: string;
   // the server just marked the feedback completed (its fix merged)
   feedbackUpdated?: boolean;
   error?: string;
+}
+
+// a claude.ai account runs can go to
+export interface FactoryAccount {
+  id: string;
+  name: string;
+  ready: boolean;
+}
+
+// work sent from the New task form instead of from feedback
+export interface FactoryTask {
+  number: number;
+  title: string;
+  url: string;
+  createdAt: string;
+  status: FactoryStatus;
 }
 
 export interface BrickchatFeedback {
@@ -176,7 +207,7 @@ export interface BrickchatFeedback {
   revisionIds?: string[];
   status?: BrickchatFeedbackStatus;
   resolutionComment?: string;
-  // issue filed for Mastra Factory, once sent
+  // issue filed for Factory, once sent
   githubIssue?: BrickchatFeedbackGithubIssue;
   createdAt: string;
   updatedAt: string;
