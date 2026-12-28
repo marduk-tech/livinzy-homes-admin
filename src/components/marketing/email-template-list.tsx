@@ -1,4 +1,4 @@
-import { PlusOutlined, SendOutlined } from "@ant-design/icons";
+import { MobileOutlined, PlusOutlined, SendOutlined } from "@ant-design/icons";
 import {
   Button,
   Flex,
@@ -7,6 +7,7 @@ import {
   Segmented,
   Table,
   TableColumnType,
+  Tooltip,
   Typography,
 } from "antd";
 import { useEffect, useState } from "react";
@@ -18,7 +19,10 @@ import {
 } from "../../hooks/marketing-hooks";
 import { IEmailTemplate } from "../../types";
 
-type DialogMode = "view" | "edit";
+type DialogMode = "view" | "mobile" | "edit";
+
+// a common phone width - below the 480px breakpoint our templates use
+const MOBILE_PREVIEW_WIDTH = 375;
 
 // {{name}} placeholders (also Mailjet's {{var:name}} / {{var:name:"default"}}),
 // matching what the services API fills in
@@ -146,9 +150,11 @@ type DialogTarget = IEmailTemplate | "new" | null;
 
 function EmailTemplateDialog({
   target,
+  initialMode,
   onClose,
 }: {
   target: DialogTarget;
+  initialMode: DialogMode;
   onClose: () => void;
 }) {
   const isNew = target === "new";
@@ -165,12 +171,12 @@ function EmailTemplateDialog({
   // reset whenever the dialog opens on a different template (or a new one) -
   // a new template starts in the editor since there's nothing to view yet
   useEffect(() => {
-    setMode(target === "new" ? "edit" : "view");
+    setMode(target === "new" ? "edit" : initialMode);
     setHtml(template?.html ?? "");
     setName("");
     setSubject("");
     setIsTestOpen(false);
-  }, [target]);
+  }, [target, initialMode]);
 
   const isDirty = isNew
     ? !!(html || name || subject)
@@ -275,20 +281,25 @@ function EmailTemplateDialog({
           value={mode}
           onChange={setMode}
           options={[
-            { label: "View", value: "view" },
+            { label: "Desktop", value: "view" },
+            { label: "Mobile", value: "mobile" },
             { label: "Edit HTML", value: "edit" },
           ]}
           style={{ alignSelf: "flex-start" }}
         />
-        {mode === "view" ? (
+        {mode !== "edit" ? (
           // sandboxed iframe: renders the email as-is without its styles or
-          // scripts touching the admin page
+          // scripts touching the admin page. Its width is what the template's
+          // media queries see, so narrowing it gives the real mobile layout.
           <iframe
             title="Email template preview"
             srcDoc={html}
             sandbox=""
             style={{
-              width: "100%",
+              boxSizing: "content-box",
+              width: mode === "mobile" ? MOBILE_PREVIEW_WIDTH : "calc(100% - 2px)",
+              maxWidth: "calc(100% - 2px)",
+              alignSelf: "center",
               height: "60vh",
               border: "1px solid #f0f0f0",
               borderRadius: 6,
@@ -325,6 +336,12 @@ function EmailTemplateDialog({
 export function EmailTemplateList() {
   const { data, isLoading, isError } = useFetchEmailTemplates();
   const [target, setTarget] = useState<DialogTarget>(null);
+  const [initialMode, setInitialMode] = useState<DialogMode>("view");
+
+  const openTemplate = (template: IEmailTemplate, mode: DialogMode) => {
+    setInitialMode(mode);
+    setTarget(template);
+  };
 
   const columns: TableColumnType<IEmailTemplate>[] = [
     {
@@ -348,6 +365,26 @@ export function EmailTemplateList() {
       render: (date: string) => (date ? new Date(date).toLocaleString() : "-"),
       sorter: (a, b) =>
         new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime(),
+    },
+    {
+      title: "",
+      key: "actions",
+      width: 60,
+      align: "center",
+      render: (_, record) => (
+        <Tooltip title="Preview on mobile">
+          <Button
+            type="text"
+            icon={<MobileOutlined />}
+            aria-label="Preview on mobile"
+            onClick={(e) => {
+              // the row's own click opens the desktop view
+              e.stopPropagation();
+              openTemplate(record, "mobile");
+            }}
+          />
+        </Tooltip>
+      ),
     },
   ];
 
@@ -375,13 +412,17 @@ export function EmailTemplateList() {
           loading={isLoading}
           pagination={{ pageSize: 20 }}
           onRow={(record) => ({
-            onClick: () => setTarget(record),
+            onClick: () => openTemplate(record, "view"),
             style: { cursor: "pointer" },
           })}
         />
       )}
 
-      <EmailTemplateDialog target={target} onClose={() => setTarget(null)} />
+      <EmailTemplateDialog
+        target={target}
+        initialMode={initialMode}
+        onClose={() => setTarget(null)}
+      />
     </>
   );
 }
