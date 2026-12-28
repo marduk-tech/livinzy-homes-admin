@@ -51,11 +51,14 @@ export const sendReportEmail = async (
   return data;
 };
 
-export const sendLegalDetailsEmail = async (
-  userId: string
-): Promise<{ success: boolean; message: string }> => {
+export const sendUserTemplateEmail = async (
+  userId: string,
+  templateId: string,
+  variables?: Record<string, string>
+): Promise<{ success: boolean; id: string; email: string }> => {
   const { data } = await axiosApiInstance.post(
-    `/user/${userId}/send-legal-details`
+    `/user/${userId}/send-template-email`,
+    { templateId, variables }
   );
   return data;
 };

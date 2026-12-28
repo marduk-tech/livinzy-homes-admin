@@ -6,12 +6,10 @@ import {
   EditOutlined,
   FilterOutlined,
   LineChartOutlined,
-  MailOutlined,
   MessageOutlined,
   SearchOutlined,
   SendOutlined,
   SolutionOutlined,
-  WhatsAppOutlined,
 } from "@ant-design/icons";
 import {
   Button,
@@ -45,8 +43,6 @@ import {
   useDeleteLeadTrailCommentMutation,
   useGetAggregatedReports,
   useGetAllUsers,
-  useSendLegalDetailsEmailMutation,
-  useSendReportEmailMutation,
 } from "../../hooks/user-hooks";
 import { convertToCSV, downloadCSV, formatDateForCSV } from "../../libs/utils";
 import { USER_STATUS_LABELS, USER_STATUS_OPTIONS } from "../../libs/constants";
@@ -56,6 +52,7 @@ import { ColumnSearch } from "../common/column-search";
 import { UserConversationsModal } from "./user-conversations-modal";
 import { UserJourneyModal } from "./user-journey-modal";
 import { UserForm } from "./user-form";
+import { SendTemplateEmailModal } from "./send-template-email-modal";
 import { SetCallbackModal } from "./set-callback-modal";
 import { COLORS } from "../../theme/colors";
 import DynamicReactIcon from "../common/dynamic-react-icon";
@@ -120,8 +117,6 @@ export function UsersList() {
     search: leadsSearchKeyword,
   });
   const { data: lvnzyProjects } = useGetAllLvnzyProjects();
-  const sendReportEmailMutation = useSendReportEmailMutation();
-  const sendLegalDetailsEmailMutation = useSendLegalDetailsEmailMutation();
   const addLeadTrailCommentMutation = useAddLeadTrailCommentMutation();
   const deleteLeadTrailCommentMutation = useDeleteLeadTrailCommentMutation();
 
@@ -132,10 +127,6 @@ export function UsersList() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   const [selectedUser, setSelectedUser] = useState<User | undefined>();
-  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
-  const [notificationType, setNotificationType] = useState<
-    "report" | "legal"
-  >("report");
   const [activeTab, setActiveTab] = useState<
     "users" | "reports" | "leads" | "actionable-leads" | "tickets"
   >("users");
@@ -178,35 +169,6 @@ export function UsersList() {
   useEffect(() => {
     if (aggregatedReports) setFilteredReports(aggregatedReports);
   }, [aggregatedReports]);
-
-  const handleSendEmail = () => {
-    if (!selectedUser) return;
-
-    const onSuccess = () => {
-      setIsEmailModalOpen(false);
-      setSelectedUser(undefined);
-      setSelectedProjectIds([]);
-      setNotificationType("report");
-    };
-
-    if (notificationType === "legal") {
-      sendLegalDetailsEmailMutation.mutate(
-        { userId: selectedUser._id },
-        { onSuccess },
-      );
-      return;
-    }
-
-    if (selectedProjectIds.length > 0) {
-      sendReportEmailMutation.mutate(
-        {
-          userId: selectedUser._id,
-          projectIds: selectedProjectIds,
-        },
-        { onSuccess },
-      );
-    }
-  };
 
   const columns: TableColumnType<User>[] = [
     {
@@ -661,8 +623,8 @@ export function UsersList() {
             type="default"
             shape="default"
             icon={<SendOutlined />}
-            disabled={!record.profile?.email && !record.mobile}
-            title="Send email and WhatsApp notification"
+            disabled={!record.profile?.email}
+            title="Send email"
             onClick={() => {
               setSelectedUser(record);
               setIsEmailModalOpen(true);
@@ -1304,8 +1266,8 @@ export function UsersList() {
           <Button
             type="default"
             icon={<SendOutlined />}
-            disabled={!record.profile?.email && !record.mobile}
-            title="Send email and WhatsApp notification"
+            disabled={!record.profile?.email}
+            title="Send email"
             onClick={() => {
               setSelectedUser(record);
               setIsEmailModalOpen(true);
@@ -1368,29 +1330,6 @@ export function UsersList() {
       },
     );
   };
-
-  function getMsgText() {
-    const projects = lvnzyProjects?.filter((p: any) =>
-      selectedProjectIds.includes(p._id),
-    );
-    if (!projects || !projects.length) {
-      return "";
-    }
-
-    const projectNames = projects
-      .map((p: any) => p.meta.projectName)
-      .join(", ");
-
-    return `Hi ${selectedUser?.profile.name?.split(" ")[0]}👋
-As per your request, the Brick360 report for *${projectNames}* is ready.
-
-Click below 👇 to login to your account & access the report:
-https://brickfi.in/app
-
-_If you need any kind of assistance with regards to ${
-      projects.length > 1 ? `these properties` : `this property`
-    } or other projects, please feel free to drop a message here._`;
-  }
 
   if (isError) return <div>Error fetching users data</div>;
 
@@ -1552,85 +1491,14 @@ _If you need any kind of assistance with regards to ${
         </div>
       </Modal>
 
-      <Modal
-        title="Send Notification"
+      <SendTemplateEmailModal
         open={isEmailModalOpen}
-        onCancel={() => {
+        user={selectedUser}
+        onClose={() => {
           setIsEmailModalOpen(false);
           setSelectedUser(undefined);
-          setSelectedProjectIds([]);
-          setNotificationType("report");
         }}
-        onOk={handleSendEmail}
-        okText="Send Notification"
-        okButtonProps={{
-          disabled:
-            notificationType === "report" && selectedProjectIds.length === 0,
-          loading:
-            notificationType === "legal"
-              ? sendLegalDetailsEmailMutation.isPending
-              : sendReportEmailMutation.isPending,
-        }}
-      >
-        <div style={{ marginTop: 20 }}>
-          <Select
-            style={{ width: "100%", marginBottom: 16 }}
-            value={notificationType}
-            onChange={setNotificationType}
-            options={[
-              { value: "report", label: "Send report notification" },
-              { value: "legal", label: "Send legal service details" },
-            ]}
-          />
-
-          <Typography.Text>
-            {notificationType === "legal"
-              ? "Send legal service details to "
-              : "Send report notification for selected projects to "}
-            <strong>{selectedUser?.profile?.name || "user"}</strong>
-          </Typography.Text>
-
-          <Space
-            direction="vertical"
-            style={{ width: "100%", marginTop: 10, marginBottom: 10 }}
-          >
-            {selectedUser?.profile?.email && (
-              <Tag icon={<MailOutlined />} color="blue">
-                {selectedUser.profile.email}
-              </Tag>
-            )}
-            {notificationType === "report" && selectedUser?.mobile && (
-              <Tag icon={<WhatsAppOutlined />} color="green">
-                {selectedUser.countryCode} {selectedUser.mobile}
-              </Tag>
-            )}
-            {!selectedUser?.profile?.email &&
-              (notificationType === "legal" || !selectedUser?.mobile) && (
-                <Tag color="red">No contact information available</Tag>
-              )}
-          </Space>
-
-          {notificationType === "report" && (
-            <Select
-              mode="multiple"
-              showSearch
-              style={{ width: "100%", marginTop: 10 }}
-              placeholder="Select projects"
-              value={selectedProjectIds}
-              onChange={setSelectedProjectIds}
-              filterOption={(input, option) =>
-                String(option?.label ?? "")
-                  .toLowerCase()
-                  .includes(input.toLowerCase())
-              }
-              options={lvnzyProjects?.map((project: any) => ({
-                value: project._id,
-                label: project.meta?.projectName || project._id,
-              }))}
-            />
-          )}
-        </div>
-      </Modal>
+      />
 
       <Modal
         title={`Lead Trail - ${leadTrailUser?.profile?.name || "User"}`}

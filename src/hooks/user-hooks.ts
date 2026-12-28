@@ -7,8 +7,8 @@ import {
   deleteLeadTrailComment,
   getAggregatedReports,
   getAllUsers,
-  sendLegalDetailsEmail,
   sendReportEmail,
+  sendUserTemplateEmail,
   updateUser,
 } from "../libs/api/user";
 import { queryKeys } from "../libs/constants";
@@ -122,21 +122,26 @@ export function useSendReportEmailMutation() {
   });
 }
 
-export function useSendLegalDetailsEmailMutation() {
+export function useSendUserTemplateEmailMutation() {
   return useMutation({
-    mutationFn: ({ userId }: { userId: string }) => {
-      return sendLegalDetailsEmail(userId);
-    },
+    mutationFn: ({
+      userId,
+      templateId,
+      variables,
+    }: {
+      userId: string;
+      templateId: string;
+      variables?: Record<string, string>;
+    }) => sendUserTemplateEmail(userId, templateId, variables),
 
-    onSuccess: () => {
-      notification.success({
-        message: `Legal service details sent successfully!`,
-      });
+    onSuccess: ({ email }) => {
+      notification.success({ message: `Email sent to ${email}` });
     },
 
     onError: (error: AxiosError<any>) => {
       notification.error({
-        message: `Failed to send legal service details. Please try again later.`,
+        message: "Failed to send email",
+        description: error.response?.data?.message || error.message,
       });
       console.log(error);
     },

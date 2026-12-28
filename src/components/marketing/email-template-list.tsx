@@ -17,23 +17,13 @@ import {
   useSendTestEmailTemplateMutation,
   useUpdateEmailTemplateMutation,
 } from "../../hooks/marketing-hooks";
+import { getTemplateVariables } from "../../libs/email-template";
 import { IEmailTemplate } from "../../types";
 
 type DialogMode = "view" | "mobile" | "edit";
 
 // a common phone width - below the 480px breakpoint our templates use
 const MOBILE_PREVIEW_WIDTH = 375;
-
-// {{name}} placeholders (also Mailjet's {{var:name}} / {{var:name:"default"}}),
-// matching what the services API fills in
-const PLACEHOLDER = /\{\{\s*(?:var:)?([\w.]+)(?::\s*"[^"]*")?\s*\}\}/g;
-const getTemplateVariables = (...texts: (string | null | undefined)[]) => {
-  const names = new Set<string>();
-  texts.forEach((text) => {
-    for (const [, key] of (text || "").matchAll(PLACEHOLDER)) names.add(key);
-  });
-  return [...names];
-};
 
 const LAST_TEST_EMAIL_KEY = "emailTemplates.lastTestEmail";
 const readLastTestEmail = () => {
