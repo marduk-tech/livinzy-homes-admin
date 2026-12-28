@@ -7,6 +7,7 @@
 //   /brickfi-logger/feedback?id=:id    -> feedback tab with that entry open
 //   /brickfi-logger/prompts            -> prompts tab
 //   /brickfi-logger/revisions          -> prompt revisions tab
+//   /brickfi-logger/revisions?id=:id   -> revisions tab with that one open
 //   /brickfi-logger/evals              -> eval cases and runs
 //   /brickfi-logger/evals/:runId       -> evals tab with that run open
 //   /brickfi-logger/offerings          -> Brickfi offerings tab
@@ -32,6 +33,8 @@ export const BRICKFI_LOGGER_PATHS = {
     `${BRICKFI_LOGGER_BASE}/${BRICKFI_LOGGER_TABS.threads}/${encodeURIComponent(threadId)}`,
   feedbackEntry: (feedbackId: string) =>
     `${BRICKFI_LOGGER_BASE}/${BRICKFI_LOGGER_TABS.feedback}?id=${encodeURIComponent(feedbackId)}`,
+  revision: (revisionId: string) =>
+    `${BRICKFI_LOGGER_BASE}/${BRICKFI_LOGGER_TABS.revisions}?id=${encodeURIComponent(revisionId)}`,
   evalRun: (runId: string) =>
     `${BRICKFI_LOGGER_BASE}/${BRICKFI_LOGGER_TABS.evals}/${encodeURIComponent(runId)}`,
 };

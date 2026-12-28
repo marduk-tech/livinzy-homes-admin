@@ -1,3 +1,5 @@
+import { BrickchatRevisionStatus } from "./brickchat-revision";
+
 export type BrickchatFeedbackStatus =
   | "new"
   | "in-progress"
@@ -134,6 +136,7 @@ export type FactoryStage =
   | "investigating"
   | "plan-ready"
   | "fixing"
+  | "prompt-review"
   | "failed"
   // only on issues Mastra Factory worked on
   | "triaging"
@@ -167,6 +170,8 @@ export interface FactoryStatus {
   // the latest run's claude.ai session
   sessionUrl?: string;
   pullRequests?: FactoryPullRequest[];
+  // the prompt change Claude drafted, if the fix needed one
+  promptRevision?: { id: string; status: BrickchatRevisionStatus; url: string };
   checkedAt?: string;
   // the server just marked the feedback completed (its fix merged)
   feedbackUpdated?: boolean;
