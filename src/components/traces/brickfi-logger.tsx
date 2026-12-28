@@ -9,6 +9,7 @@ import {
   BRICKFI_LOGGER_TABS,
   BrickfiLoggerTab,
 } from "./brickfi-logger-paths";
+import { FactoryTab } from "./factory-tab";
 import { FeedbackTab } from "./feedback-tab";
 import { PromptsTab } from "./prompts-tab";
 import { RevisionsTab } from "./revisions-tab";
@@ -49,6 +50,10 @@ export function BrickfiLogger({ tab }: { tab: BrickfiLoggerTab }) {
         </Tabs.TabPane>
       <Tabs.TabPane tab="Brickfi Offerings" key={BRICKFI_LOGGER_TABS.offerings}>
         <BrickfiOfferingsTab />
+      </Tabs.TabPane>
+
+      <Tabs.TabPane tab="Factory" key={BRICKFI_LOGGER_TABS.factory}>
+        <FactoryTab />
       </Tabs.TabPane>
     </Tabs>
   );

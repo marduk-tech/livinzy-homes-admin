@@ -53,6 +53,8 @@ export const queryKeys = {
   getLlmCallsForRun: "getLlmCallsForRun",
   getBrickchatFeedback: "getBrickchatFeedback",
   getFactoryStatuses: "getFactoryStatuses",
+  getFactoryAccounts: "getFactoryAccounts",
+  getFactoryTasks: "getFactoryTasks",
   getBrickchatPrompts: "getBrickchatPrompts",
   getBrickfiOfferings: "getBrickfiOfferings",
   getBrickfiOfferingTickets: "getBrickfiOfferingTickets",
