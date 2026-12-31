@@ -68,6 +68,9 @@ export interface AdminProjectList {
   projects: AdminListProject[];
   total: number;
   tabCounts: Record<string, number>;
+  // false when the report issues were too slow to wait for: rows have none
+  // for now, and aren't ranked by them
+  reportIssuesLoaded?: boolean;
 }
 
 export const getAdminProjectList = async (

@@ -26,9 +26,12 @@ export function useGetAdminProjectList(params: AdminProjectListParams) {
     // changing a filter keeps the current rows on screen until the new ones
     // arrive, instead of emptying the table
     placeholderData: keepPreviousData,
-    // follows the pipeline runs shown in the table
+    // picks up report issues still loading on the server, and follows the
+    // pipeline runs shown in the table
     refetchInterval: ({ state }) =>
-      state.data?.projects.some((p) => p.pipeline?.status === "running")
+      state.data?.reportIssuesLoaded === false
+        ? 15 * 1000
+        : state.data?.projects.some((p) => p.pipeline?.status === "running")
         ? 60 * 1000
         : false,
   });
