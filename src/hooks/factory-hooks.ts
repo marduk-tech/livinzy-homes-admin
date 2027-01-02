@@ -40,15 +40,11 @@ export function useCreateFactoryTaskMutation() {
   return useMutation({
     mutationFn: async (task: NewFactoryTask) =>
       createFactoryTask(task, await getIdToken()),
-    onSuccess: ({ number, started, error }) => {
-      if (started) {
-        notification.success({ message: `Claude is investigating #${number}` });
-      } else {
-        notification.warning({
-          message: `Created #${number}, but Claude didn't start`,
-          description: error,
-        });
-      }
+    onSuccess: ({ number }) => {
+      notification.success({
+        message: `Created #${number}`,
+        description: "Click Send to Claude when you want it to start",
+      });
     },
     onError: (error) => {
       notification.error({

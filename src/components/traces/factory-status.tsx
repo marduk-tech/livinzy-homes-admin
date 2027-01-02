@@ -164,11 +164,15 @@ export function FactoryActions({ status }: { status?: FactoryStatus }) {
         </Button>
       )}
       {canInvestigate && (
-        <Button size="small" onClick={() => openModal("investigate")}>
+        <Button
+          size="small"
+          type={stage === "not-started" ? "primary" : "default"}
+          onClick={() => openModal("investigate")}
+        >
           {stage === "needs-input"
             ? "Answer"
             : stage === "not-started"
-              ? "Investigate"
+              ? "Send to Claude"
               : "Run again"}
         </Button>
       )}

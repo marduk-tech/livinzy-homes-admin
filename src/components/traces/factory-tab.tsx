@@ -9,11 +9,7 @@ import {
 import { errorMessage } from "../../libs/api-error";
 import { NewFactoryTask } from "../../libs/api/factory";
 import { FACTORY_REPOS, FactoryTask } from "../../types/brickchat-feedback";
-import {
-  FactoryAccountSelect,
-  FactoryActions,
-  FactoryStageTag,
-} from "./factory-status";
+import { FactoryActions, FactoryStageTag } from "./factory-status";
 
 // Work for Claude that didn't come from feedback. The list is read from
 // GitHub, nothing here is saved in our database.
@@ -92,7 +88,7 @@ export function FactoryTab() {
       <Modal
         title="New task"
         open={open}
-        okText="Create and investigate"
+        okText="Create task"
         confirmLoading={createTask.isPending}
         onCancel={close}
         onOk={submit}
@@ -118,13 +114,6 @@ export function FactoryTab() {
             extra="Only a starting point. Claude can change all three."
           >
             <Select options={FACTORY_REPOS.map((r) => ({ value: r, label: r }))} />
-          </Form.Item>
-          <Form.Item
-            name="account"
-            label="Run on"
-            rules={[{ required: true, message: "Pick an account" }]}
-          >
-            <FactoryAccountSelect />
           </Form.Item>
         </Form>
       </Modal>

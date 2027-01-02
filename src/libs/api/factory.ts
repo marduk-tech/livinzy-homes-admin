@@ -9,7 +9,6 @@ export interface NewFactoryTask {
   title: string;
   description: string;
   repo: FactoryRepo;
-  account: string;
 }
 
 export interface FactoryRun {
@@ -41,7 +40,7 @@ export const getFactoryTasks = async (): Promise<FactoryTask[]> => {
 export const createFactoryTask = async (
   task: NewFactoryTask,
   idToken: string,
-): Promise<{ number: number; started: boolean; error?: string }> => {
+): Promise<{ number: number }> => {
   const { data } = await axiosApiInstance.post(
     "/claude-factory/tasks",
     task,
